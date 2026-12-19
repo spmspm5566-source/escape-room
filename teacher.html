@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>教師端｜城市大停電</title>
+<style>
+:root{--bg:#0d1420;--card:#16202f;--line:#2a3a52;--txt:#e8eef7;--mute:#8fa3bf;--acc:#ffc83d;--ok:#4cd98a;--bad:#ff6b6b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
+h1{font-size:22px;margin:4px 0}h2{font-size:17px;margin:0 0 10px}h3{font-size:15px;margin:10px 0 6px}
+label{font-size:13px;color:var(--mute)}input,select{font:inherit;width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0f1827;color:var(--txt)}
+input[type=checkbox]{width:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+button{font:inherit;border:0;border-radius:8px;padding:10px 14px;background:#5aa9ff;color:#fff;font-weight:700;cursor:pointer}
+button.sec{background:#2a3a52}button.warn{background:#a8402f}button.sm{padding:4px 10px;font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--mute);font-weight:500}
+.scroll{overflow-x:auto}
+.bar{height:8px;background:#2a3a52;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--bad)}
+.pill{padding:2px 8px;border-radius:20px;font-size:12px;white-space:nowrap}.finish{background:#173a2a;color:var(--ok)}.timeout{background:#3a1a1a;color:var(--bad)}.playing{background:#2a3a52;color:var(--acc)}.closed{background:#2a3a52;color:var(--mute)}.open{background:#173a2a;color:var(--ok)}
+.link{word-break:break-all;font-size:13px;background:#0f1827;padding:8px;border-radius:8px;margin-top:8px}
+small{color:var(--mute)}details{margin-top:6px}
+.lv{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0}
+.lv.off{opacity:.55}
+.chips{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0}.chips label{color:var(--txt);font-size:14px;display:inline-flex;gap:4px;align-items:center}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.code{font-size:28px;letter-spacing:6px;color:var(--acc);font-weight:800}
+.msg{padding:8px;border-radius:8px;margin-top:8px;display:none}.msg.bad{display:block;background:#3a1a1a;color:var(--bad)}.msg.ok{display:block;background:#173a2a;color:var(--ok)}
+.stem{white-space:pre-wrap;font-size:14px;color:#cfd8e6;margin:4px 0}
+</style>
+</head>
+<body><div class="wrap">
+<div class="row" style="justify-content:space-between"><h1>⚡ 城市大停電・教師端</h1><small id="me"></small></div>
+<div id="app"><div class="card"><small>載入中…</small></div></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="api.js"></script>
+<script>
+/* 城市大停電・教師端（v0.2）：場次存在 Supabase（escape_sessions），題目來源＝自然科闖關系統題庫 */
+const { call, esc } = window.EscApi;
+const $=id=>document.getElementById(id);
+const fmt=s=>s==null?'—':`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
+const STAGES=['L1','L2','L3','L4','L5'], STAGE_NAMES={L1:'基礎概念',L2:'概念理解',L3:'知識應用',L4:'實驗與數據',L5:'綜合探究'};
+let CAT=null, SESSIONS=[], current=null, poll=null;
+const studentPage=()=>new URL('index.html', location.href).href;
+
+function fail(e){ $('app').innerHTML=`<div class="card"><div class="msg bad">${esc(e.message||e)}</div><button id="out" class="sec" style="margin-top:8px">登出</button></div>`; $('out').onclick=async()=>{await EscApi.signOut(); location.reload();}; }
+
+async function boot(){
+  const email=await EscApi.currentEmail().catch(()=>null);
+  if(!email){
+    const accts=await EscApi.mockAccounts();
+    $('app').innerHTML=`<div class="card"><h2>老師登入</h2>${EscApi.MOCK?accts.map(a=>`<button class="sec" style="margin:4px" data-e="${esc(a.email)}">${esc(a.label)}</button>`).join('')
+      :'<p><small>用學校的 Google 帳號登入（帳號要在自然科闖關系統的老師名單裡）。</small></p><button id="g">用 Google 帳號登入</button>'}</div>`;
+    if(EscApi.MOCK) document.querySelectorAll('[data-e]').forEach(b=>b.onclick=async()=>{await EscApi.signIn(b.dataset.e); boot();});
+    else $('g').onclick=()=>EscApi.signIn().catch(fail);
+    return;
+  }
+  try{
+    const me=await call('init');
+    if(!me.me.isTeacher) throw new Error('這個帳號（'+email+'）不是老師帳號');
+    $('me').innerHTML=`${esc(me.me.teacherName||email)}　<button class="sec sm" id="out">登出</button>`;
+    $('out').onclick=async()=>{await EscApi.signOut(); location.reload();};
+    CAT=await call('catalog');
+    await listView();
+  }catch(e){ fail(e); }
+}
+
+/* ========== 場次列表 ========== */
+async function listView(){
+  clearInterval(poll); current=null;
+  SESSIONS=await call('listSessions');
+  $('app').innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><h2>場次</h2><button id="new">＋ 新增場次</button></div>
+    <div class="scroll"><table><thead><tr><th>代碼</th><th>名稱</th><th>班級</th><th>關卡</th><th>狀態</th><th></th></tr></thead><tbody>
+    ${SESSIONS.map(s=>`<tr><td><b>${esc(s.code)}</b></td><td>${esc(s.title)}</td><td>${esc(s.cls||'不限')}</td>
+      <td><small>${s.levels.map(l=>esc(CAT.levels.find(c=>c.id===l.id)?.title||l.id)).join('、')}</small></td>
+      <td><span class="pill ${s.status}">${s.status==='open'?'進行中':'已結束'}</span></td>
+      <td class="row"><button class="sm" data-go="${s.id}">進度</button><button class="sm sec" data-edit="${s.id}">修改</button></td></tr>`).join('')||'<tr><td colspan="6"><small>還沒有場次</small></td></tr>'}
+    </tbody></table></div></div>`;
+  $('new').onclick=()=>editView(null);
+  document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>progressView(SESSIONS.find(s=>s.id===b.dataset.go)));
+  document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editView(SESSIONS.find(s=>s.id===b.dataset.edit)));
+}
+
+/* ========== 新增／修改場次 ========== */
+function editView(s){
+  const today=new Date(Date.now()+8*3600e3).toISOString().slice(5,10).replace('-','');
+  const st=s?s.settings:CAT.defaults;
+  const chosen=s?s.levels:[{id:'elec-quiz'},{id:'elec-circuit'}];
+  // 關卡順序：已選的照場次順序在前，其餘照關卡庫
+  const order=[...chosen.map(l=>l.id), ...CAT.levels.map(l=>l.id).filter(id=>!chosen.some(c=>c.id===id))];
+  const unitName=Object.fromEntries(CAT.units.map(u=>[u.code,u.name]));
+  const lvHtml=order.map(id=>{
+    const d=CAT.levels.find(l=>l.id===id), c=chosen.find(l=>l.id===id)||{}, on=chosen.some(l=>l.id===id);
+    if(!d) return '';
+    const units=c.units||d.units||[], stages=c.stages||d.stages||[];
+    return `<div class="lv ${on?'':'off'}" data-lv="${d.id}">
+      <div class="row"><label style="color:var(--txt);font-size:15px;display:flex;gap:6px;align-items:center;flex:1"><input type="checkbox" class="on" ${on?'checked':''}>
+        <b>${esc(d.title)}</b><small>${esc(d.chapter)}・${d.type==='quiz'?'題目關':'接線關'}</small></label>
+        <button class="sec sm up" type="button">↑</button><button class="sec sm down" type="button">↓</button></div>
+      <div class="grid" style="margin-top:6px"><div><label>密碼碎片</label><input class="frag" value="${esc(c.fragment??d.fragment)}"></div>
+        ${d.type==='quiz'?`<div><label>每隊題數</label><input class="n" type="number" min="1" max="20" value="${esc(c.n??d.n)}"></div>`:''}</div>
+      ${d.type==='quiz'?`<h3>題庫單元 <small class="cnt"></small></h3><div class="chips">${CAT.units.map(u=>`<label><input type="checkbox" class="unit" value="${esc(u.code)}" ${units.includes(u.code)?'checked':''}>${esc(u.name)}</label>`).join('')}</div>
+        <h3>關卡（能力層級）</h3><div class="chips">${STAGES.map(x=>`<label><input type="checkbox" class="stage" value="${x}" ${stages.includes(x)?'checked':''}>${x} ${STAGE_NAMES[x]}</label>`).join('')}</div>`
+        :`<small>任務：${d.tasks.map(t=>esc(t.tag)).join('、')}（在平板上模擬接線，判定在學生端）</small>`}
+    </div>`;
+  }).join('');
+  $('app').innerHTML=`<div class="card"><h2>${s?'修改場次':'新增場次'}</h2>
+    <div class="grid">
+      <div><label>場次代碼（學生輸入）</label><input id="code" value="${esc(s?s.code:today+'-')}"></div>
+      <div><label>名稱</label><input id="title" value="${esc(s?s.title:'')}" placeholder="例：電學複習"></div>
+      <div><label>班級</label><select id="cls"><option value="">不限</option>${CAT.classes.map(c=>`<option ${s&&s.cls===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+      <div><label>限時（分）</label><input id="minutes" type="number" value="${st.minutes}"></div>
+      <div><label>答錯扣秒</label><input id="penalty" type="number" value="${st.penalty}"></div>
+      <div><label>冷卻秒（0=關）</label><input id="cooldown" type="number" value="${st.cooldown}"></div>
+      <div><label>數值題改輸入</label><select id="input"><option value="0">否（選擇題）</option><option value="1" ${st.input?'selected':''}>是</option></select></div>
+      <div><label>需寫理由</label><select id="reason"><option value="0">否</option><option value="1" ${st.reason?'selected':''}>是</option></select></div>
+    </div>
+    <h3>關卡（勾選要用的，用 ↑↓ 排順序；第一章建議放最前面）</h3><div id="lvs">${lvHtml}</div>
+    <div class="row" style="margin-top:10px"><button id="save">儲存</button><button class="sec" id="back">返回</button>
+      ${s?`<button class="warn" id="del" style="margin-left:auto">刪除場次</button>`:''}</div><div class="msg" id="msg"></div></div>`;
+  const box=$('lvs');
+  const refresh=()=>box.querySelectorAll('.lv').forEach(el=>{
+    el.classList.toggle('off',!el.querySelector('.on').checked);
+    const cnt=el.querySelector('.cnt'); if(!cnt) return;
+    const us=[...el.querySelectorAll('.unit:checked')].map(x=>x.value), ss=[...el.querySelectorAll('.stage:checked')].map(x=>x.value);
+    const n=CAT.units.filter(u=>us.includes(u.code)).reduce((t,u)=>t+ss.reduce((k,x)=>k+(u.counts[x]||0),0),0);
+    cnt.textContent=`（可用 ${n} 題）`;
+  });
+  box.onchange=refresh; refresh();
+  box.onclick=e=>{ const el=e.target.closest('.lv'); if(!el) return;
+    if(e.target.classList.contains('up')&&el.previousElementSibling) box.insertBefore(el,el.previousElementSibling);
+    if(e.target.classList.contains('down')&&el.nextElementSibling) box.insertBefore(el.nextElementSibling,el); };
+  $('back').onclick=listView;
+  if(s) $('del').onclick=async()=>{ if(!confirm(`確定刪除場次「${s.code}」？各組進度和作答紀錄都會一起刪除，無法復原。`)) return;
+    try{ await call('deleteSession',{id:s.id}); listView(); }catch(e){ $('msg').className='msg bad'; $('msg').textContent=e.message; } };
+  $('save').onclick=async()=>{
+    const levels=[...box.querySelectorAll('.lv')].filter(el=>el.querySelector('.on').checked).map(el=>{
+      const o={id:el.dataset.lv, fragment:el.querySelector('.frag').value.trim()};
+      if(el.querySelector('.n')){ o.n=+el.querySelector('.n').value; o.units=[...el.querySelectorAll('.unit:checked')].map(x=>x.value); o.stages=[...el.querySelectorAll('.stage:checked')].map(x=>x.value); }
+      return o; });
+    const session={ id:s?.id, code:$('code').value.trim(), title:$('title').value, cls:$('cls').value, levels,
+      settings:{ minutes:+$('minutes').value, penalty:+$('penalty').value, cooldown:+$('cooldown').value, input:$('input').value==='1', reason:$('reason').value==='1' } };
+    $('save').disabled=true;
+    try{ const id=await call('saveSession',{session}); SESSIONS=await call('listSessions'); progressView(SESSIONS.find(x=>x.id===id)); }
+    catch(e){ $('save').disabled=false; $('msg').className='msg bad'; $('msg').textContent=e.message; }
+  };
+}
+
+/* ========== 即時進度、錯題分析 ========== */
+function progressView(s){
+  current=s; clearInterval(poll);
+  const link=studentPage()+'?s='+encodeURIComponent(s.code);
+  const master=s.levels.map(l=>l.fragment??CAT.levels.find(c=>c.id===l.id)?.fragment??'').join('');
+  $('app').innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><h2>${esc(s.title||'場次')}　<span class="pill ${s.status}" id="stp">${s.status==='open'?'進行中':'已結束'}</span></h2>
+      <div class="row"><button class="sec sm" id="back">← 場次列表</button><button class="sec sm" id="edit">修改</button><button class="sm" id="toggle">${s.status==='open'?'結束場次':'重新開放'}</button></div></div>
+    <div class="grid"><div><small>場次代碼</small><div class="code">${esc(s.code)}</div></div>
+      <div><small>本場主密碼（實體鎖）</small><div class="code">${esc(master)}</div></div></div>
+    <div class="link" id="link">${esc(link)}</div>
+    <div class="row" style="margin-top:8px"><button class="sm" id="copy">複製學生連結</button><button class="sec sm" id="refresh">立即更新</button><small id="upd"></small></div></div>
+  <div class="card"><h2>各組進度</h2><div class="scroll"><table><thead><tr><th>組別</th><th>目前關卡</th><th>已過關</th><th>得分</th><th>剩餘</th><th>錯誤／作答</th><th>提示</th><th>狀態</th><th></th></tr></thead><tbody id="tb"></tbody></table></div></div>
+  <div class="card"><h2>錯題分析（依錯誤率排序）</h2><div id="qs"><small>尚無資料</small></div></div>`;
+  $('back').onclick=listView; $('edit').onclick=()=>{clearInterval(poll); editView(s);};
+  $('copy').onclick=()=>navigator.clipboard.writeText(link).then(()=>alert('已複製'));
+  $('refresh').onclick=load;
+  $('toggle').onclick=async()=>{ const status=s.status==='open'?'closed':'open';
+    if(status==='closed'&&!confirm('結束後學生就不能再加入（已在玩的組別可以繼續到時間結束）。確定結束？')) return;
+    await call('setSessionStatus',{id:s.id,status}); s.status=status; progressView(s); };
+  load(); poll=setInterval(load,5000);
+}
+
+async function load(){
+  if(!current) return;
+  try{
+    const d=await call('progress',{id:current.id});
+    const st={finish:'完成',timeout:'時間到',playing:'進行中'};
+    const total=d.levels.length;
+    $('tb').innerHTML=d.teams.sort((a,b)=>(b.status==='finish')-(a.status==='finish')||b.score-a.score).map(g=>`<tr>
+      <td><b>${esc(g.name)}</b>${g.mode==='solo'?' <small>個人</small>':''}<br><small>${esc(g.members.join('、'))}</small></td>
+      <td>${esc(g.status==='finish'?'—':g.level)}</td><td>${g.cleared}／${total}</td><td><b>${g.score}</b></td><td>${fmt(g.timeLeft)}</td>
+      <td>${g.wrong}／${g.attempts}</td><td>${g.hints}</td><td><span class="pill ${g.status}">${st[g.status]}</span></td>
+      <td><button class="sec sm" data-reset="${g.id}" data-name="${esc(g.name)}">重設</button></td></tr>`).join('')||'<tr><td colspan="9"><small>還沒有組別加入</small></td></tr>';
+    document.querySelectorAll('[data-reset]').forEach(b=>b.onclick=async()=>{
+      if(!confirm(`重設「${b.dataset.name}」？這組的進度和作答紀錄會刪除，學生要重新加入。`)) return;
+      await call('resetTeam',{teamId:b.dataset.reset}); load(); });
+    $('qs').innerHTML=d.questions.map(q=>({...q,rate:q.attempts?q.wrong/q.attempts:0})).sort((a,b)=>b.rate-a.rate).map(q=>{
+      const top=Object.entries(q.answers).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([a,n])=>`${esc(a)}（${n}）`).join('、');
+      return `<div style="margin:12px 0"><div class="row" style="justify-content:space-between"><b>${esc(q.qid)}　${esc(q.tag)}</b><span>${Math.round(q.rate*100)}%　<small>${q.wrong}/${q.attempts}</small></span></div>
+        <div class="bar"><i style="width:${q.rate*100}%"></i></div>
+        ${q.stem?`<details><summary><small>題目與正解</small></summary><div class="stem">${esc(q.stem)}</div><small>正解：${esc(q.right)}</small></details>`:''}
+        ${top?`<small>常見錯答：${top}</small>`:''}
+        ${q.reasons.length?`<details><summary><small>學生理由（${q.reasons.length}）</small></summary>${q.reasons.map(x=>`<div><small>${x.ok?'✅':'❌'} ${esc(x.team)}：</small>${esc(x.text)}</div>`).join('')}</details>`:''}</div>`;
+    }).join('')||'<small>尚無資料</small>';
+    $('upd').textContent='更新於 '+new Date().toLocaleTimeString();
+  }catch(e){ $('upd').textContent='讀取失敗：'+e.message; }
+}
+
+boot();
+</script>
+</body>
+</html>

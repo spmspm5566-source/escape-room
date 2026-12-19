@@ -1,0 +1,8 @@
+# 只公開網頁本身；設計文件、交接紀錄、舊版都不上傳
+/*
+!/.gitignore
+!/index.html
+!/teacher.html
+!/config.js
+!/api.js
+!/.nojekyll
