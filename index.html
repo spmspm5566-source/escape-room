@@ -249,7 +249,7 @@ function route(){
     return h(`<div class="card"><span class="tag">${esc(L.chapter)}</span><h2>${esc(L.title)}</h2><div class="npc">${esc(L.npc)}</div>
       <button id="n" style="width:100%">進入關卡</button></div>`), $('n').onclick=()=>{store.set(seen,1); route();};
   }
-  L.type==='quiz'?renderQuiz(L):renderCircuit(L);
+  L.type==='quiz'?renderQuiz(L):L.type==='physical'?renderPhysical(L):renderCircuit(L);
 }
 function levelClear(L, frag){
   h(`<div class="card"><h2>🔓 關卡完成：${esc(L.title)}</h2><p>取得密碼碎片：</p><div class="frag">${esc(frag)}</div>
@@ -407,6 +407,25 @@ function renderCircuit(L){
     else { setEnds(r.endsAt); btn.disabled=false; showMsg('bad','❌ '+why+(r.penalty?`（扣 ${r.penalty} 秒）`:'')); cooldown(btn, r.cooldown); }
   };
   draw();
+}
+
+/* 實體關：到教室的道具前操作，把得到的密碼輸入平板，由伺服器比對 */
+function renderPhysical(L){
+  h(`<div class="card"><span class="tag">${esc(L.title)}・實體關</span>
+    <h2>🧰 到現場解謎</h2>${L.steps?`<p class="task">${esc(L.steps)}</p>`:''}
+    <label>輸入密碼${L.format?`<small>（${esc(L.format)}）</small>`:''}</label>
+    <input id="code" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="30" placeholder="道具上得到的密碼">
+    ${answerBox()}</div>`);
+  $('hint').onclick=async()=>{ try{ const r=await call('hint',{teamId:G.team.id}); setEnds(r.endsAt); showMsg('info','💡 '+esc(r.text)); }catch(e){ resync(e); } };
+  const btn=$('sub');
+  btn.onclick=async()=>{
+    const answer=$('code').value.trim(); if(!answer) return showMsg('info','請輸入密碼');
+    const reason=getReason(); if(reason===null) return showMsg('info','理由至少要 8 個字');
+    btn.disabled=true;
+    let r; try{ r=await call('physical',{teamId:G.team.id, levelId:L.id, answer, reason}); }catch(e){ btn.disabled=false; return resync(e); }
+    if(r.correct){ showMsg('ok',`✅ 密碼正確！+${r.gained} 分`); $('code').disabled=true; $('hint').disabled=true; after(L, r, route); }
+    else { setEnds(r.endsAt); btn.disabled=false; showMsg('bad',`❌ 密碼不對${r.penalty?`，扣 ${r.penalty} 秒`:''}。回去再檢查一次道具！`); cooldown(btn, r.cooldown); }
+  };
 }
 
 function renderEnd(){

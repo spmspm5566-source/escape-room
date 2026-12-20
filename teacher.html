@@ -10,7 +10,7 @@
 .wrap{max-width:1100px;margin:0 auto;padding:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}
 h1{font-size:22px;margin:4px 0}h2{font-size:17px;margin:0 0 10px}h3{font-size:15px;margin:10px 0 6px}
-label{font-size:13px;color:var(--mute)}input,select{font:inherit;width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0f1827;color:var(--txt)}
+label{font-size:13px;color:var(--mute)}input,select,textarea{font:inherit;width:100%;padding:9px;border-radius:8px;border:1px solid var(--line);background:#0f1827;color:var(--txt)}
 input[type=checkbox]{width:auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 button{font:inherit;border:0;border-radius:8px;padding:10px 14px;background:#5aa9ff;color:#fff;font-weight:700;cursor:pointer}
@@ -99,12 +99,18 @@ function editView(s){
     const units=c.units||d.units||[], stages=c.stages||d.stages||[];
     return `<div class="lv ${on?'':'off'}" data-lv="${d.id}">
       <div class="row"><label style="color:var(--txt);font-size:15px;display:flex;gap:6px;align-items:center;flex:1"><input type="checkbox" class="on" ${on?'checked':''}>
-        <b>${esc(d.title)}</b><small>${esc(d.chapter)}・${d.type==='quiz'?'題目關':'接線關'}</small></label>
+        <b>${esc(d.title)}</b><small>${esc(d.chapter)}・${{quiz:'題目關',circuit:'接線關',physical:'實體關'}[d.type]||d.type}</small></label>
         <button class="sec sm up" type="button">↑</button><button class="sec sm down" type="button">↓</button></div>
       <div class="grid" style="margin-top:6px"><div><label>密碼碎片</label><input class="frag" value="${esc(c.fragment??d.fragment)}"></div>
         ${d.type==='quiz'?`<div><label>每隊題數</label><input class="n" type="number" min="1" max="20" value="${esc(c.n??d.n)}"></div>`:''}</div>
       ${d.type==='quiz'?`<h3>題庫單元 <small class="cnt"></small></h3><div class="chips">${CAT.units.map(u=>`<label><input type="checkbox" class="unit" value="${esc(u.code)}" ${units.includes(u.code)?'checked':''}>${esc(u.name)}</label>`).join('')}</div>
         <h3>關卡（能力層級）</h3><div class="chips">${STAGES.map(x=>`<label><input type="checkbox" class="stage" value="${x}" ${stages.includes(x)?'checked':''}>${x} ${STAGE_NAMES[x]}</label>`).join('')}</div>`
+        :d.type==='physical'?`<div class="grid" style="margin-top:6px">
+            <div><label>這次道具的密碼（必填，學生看不到）</label><input class="pans" value="${esc(c.answer??'')}" placeholder="例：${esc(d.id==='magnet-physical'?'SENW':'135')}"></div>
+            <div><label>密碼格式（給學生看）</label><input class="pfmt" value="${esc(c.format??d.format??'')}"></div></div>
+          <label>任務說明（到哪裡、做什麼）</label><textarea class="psteps" rows="2">${esc(c.steps??d.steps??'')}</textarea>
+          <label>提示（學生按提示時顯示，扣一半時間）</label><input class="phint" value="${esc(c.hint??d.hint??'')}">
+          <small>比對時不分大小寫，空白、「-」「、」「,」都會忽略。</small>`
         :`<small>任務：${d.tasks.map(t=>esc(t.tag)).join('、')}（在平板上模擬接線，判定在學生端）</small>`}
     </div>`;
   }).join('');
@@ -140,6 +146,7 @@ function editView(s){
   $('save').onclick=async()=>{
     const levels=[...box.querySelectorAll('.lv')].filter(el=>el.querySelector('.on').checked).map(el=>{
       const o={id:el.dataset.lv, fragment:el.querySelector('.frag').value.trim()};
+      if(el.querySelector('.pans')){ o.answer=el.querySelector('.pans').value.trim(); o.format=el.querySelector('.pfmt').value.trim(); o.steps=el.querySelector('.psteps').value.trim(); o.hint=el.querySelector('.phint').value.trim(); }
       if(el.querySelector('.n')){ o.n=+el.querySelector('.n').value; o.units=[...el.querySelectorAll('.unit:checked')].map(x=>x.value); o.stages=[...el.querySelectorAll('.stage:checked')].map(x=>x.value); }
       return o; });
     const session={ id:s?.id, code:$('code').value.trim(), title:$('title').value, cls:$('cls').value, levels,
