@@ -10,7 +10,7 @@
 body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;line-height:1.6}
 .wrap{max-width:720px;margin:0 auto;padding:12px 14px 80px}
 header{position:sticky;top:0;z-index:5;background:rgba(13,20,32,.95);border-bottom:1px solid var(--line);padding:8px 14px;display:flex;justify-content:space-between;align-items:center;font-size:14px;gap:8px}
-#timer{font-variant-numeric:tabular-nums;font-weight:700;color:var(--acc);font-size:18px}
+#timer{font-variant-numeric:tabular-nums;font-weight:700;color:var(--acc);font-size:17px;text-align:right;white-space:nowrap}#timer small{color:var(--mute);font-weight:400;font-size:12px;margin:0 2px 0 8px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:12px 0}
 h1{font-size:24px;margin:8px 0}h2{font-size:19px;margin:4px 0 8px}
 .npc{border-left:4px solid var(--acc);padding:8px 12px;background:#1c2a3e;border-radius:0 10px 10px 0;color:#f3e6c4;margin:10px 0}
@@ -20,7 +20,10 @@ button:disabled{opacity:.45}
 .opt{display:block;width:100%;text-align:left;margin:8px 0;background:#1f2d42;border:2px solid transparent;font-weight:500}
 .opt.sel{border-color:var(--acc);background:#2b3a22}.opt.gone{opacity:.3;text-decoration:line-through}
 .opt img{display:block;max-width:100%;margin-top:6px;border-radius:6px;background:#fff}
-.stem{white-space:pre-wrap}.qimg{display:block;max-width:100%;margin:8px 0;border-radius:8px;background:#fff}
+.stem{white-space:pre-wrap}.stem u,.opt u,.msg u{text-underline-offset:4px}
+.qimg{display:block;max-width:100%;margin:8px 0;border-radius:8px;background:#fff;cursor:zoom-in}.msg img{cursor:zoom-in}
+#zoom{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;padding:12px;cursor:zoom-out}
+#zoom.on{display:flex}#zoom img{width:100%;max-width:960px;max-height:92vh;object-fit:contain;background:#fff;border-radius:10px}
 input[type=text],input[type=number],textarea,select{font:inherit;width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:#0f1827;color:var(--txt)}
 textarea{min-height:70px}
 label{display:block;margin-top:8px}
@@ -42,6 +45,7 @@ small{color:var(--mute)}
 </head>
 <body>
 <header><span id="who">城市大停電</span><span id="timer"></span></header>
+<div id="zoom"><img alt="放大的圖片"></div>
 <div class="wrap" id="app"><div class="card center"><small>載入中…</small></div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -53,6 +57,8 @@ small{color:var(--mute)}
    網址：index.html?s=場次代碼 */
 const { call, esc } = window.EscApi;
 const CODE = new URLSearchParams(location.search).get('s') || '';
+/** 題目文字：先跳脫，再把 <u>人名</u> 還原成底線（和闖關系統一樣，只放行 <u>） */
+const rich = s => esc(s).replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/g, '<u>$1</u>');
 
 /* ========== 接線關：元件、模擬器、任務判定（判定在平板上做，結果回報給伺服器記錄計分） ========== */
 const COMPS = [
@@ -107,6 +113,13 @@ function solveCircuit(comps, wires, opt={}){
   return out;
 }
 const lit=(r,id)=>!r.short && r.comp[id] && Math.abs(r.comp[id].i)>0.05;
+/** 電表正負極：電流要從 + 端流入（安培計）、+ 端要接電位高的一側（伏特計）；接反就算錯 */
+const revA=r=>r.comp.A&&r.comp.A.i<-0.005, revV=r=>r.comp.V&&r.comp.V.dv<-0.005;
+function meterPolarity(r){
+  if(revA(r)) return '安培計的正負極接反了（指針會反偏）：電流要從「+」端流進去、「−」端流出來。';
+  if(revV(r)) return '伏特計的正負極接反了（指針會反偏）：「+」端要接在靠近電池正極（電位高）的那一側。';
+  return '';
+}
 // </solver>
 
 /** 接線任務的說明與判定（任務 id 和伺服器 levels.ts 的 tasks 對應） */
@@ -116,15 +129,17 @@ const CIRCUIT_TASKS = {
     hint:'兩盞燈要各自連到電池的正、負極，形成兩條路徑。',
     check:(s)=> {
       const r=s(); if(r.short) return [false,'⚠️ 短路！電流過大，電池可能損壞。'];
+      { const p=meterPolarity(r); if(p) return [false,p]; }
       if(!(lit(r,'L1')&&lit(r,'L2'))) return [false,'L1、L2 還沒有同時亮。檢查開關是否接上並閉合，電路是否形成通路。'];
       if(!lit(s({remove:'L1'}),'L2')||!lit(s({remove:'L2'}),'L1')) return [false,'模擬拿掉一盞燈後，另一盞也熄滅了，這是串聯！'];
       return [true,'並聯成功！兩盞燈各自有一條路徑。'];
     } },
   'E-C2': { title:'任務 2：串聯並測量電流',
     desc:'改成<b>串聯</b>，讓 L1、L2 都亮，並用<b>安培計</b>正確測出電路電流。',
-    hint:'安培計要「串聯」在電路中，電流必須流過它；燈泡電阻各為 10 Ω。',
+    hint:'安培計要「串聯」在電路中，電流從「+」端流入；燈泡電阻各為 10 Ω。',
     check:(s)=> {
       const r=s(); if(r.short) return [false,'⚠️ 短路！安培計電阻極小，不能直接接在電池兩端或並聯在燈泡上。'];
+      { const p=meterPolarity(r); if(p) return [false,p]; }
       if(!(lit(r,'L1')&&lit(r,'L2'))) return [false,'L1、L2 還沒有同時亮。'];
       if(lit(s({remove:'L1'}),'L2')) return [false,'目前不是串聯：拿掉 L1 後 L2 還亮著。'];
       const a=r.comp.A; if(!a||Math.abs(Math.abs(a.i)-0.3)>0.02) return [false,'安培計沒有測到電路電流，它應該串聯在電路裡。'];
@@ -132,9 +147,10 @@ const CIRCUIT_TASKS = {
     } },
   'E-C3': { title:'任務 3：測量 L1 兩端電壓',
     desc:'維持串聯（兩燈都亮），用<b>伏特計</b>測出 <b>L1 兩端的電壓</b>。',
-    hint:'伏特計要「並聯」在待測元件的兩端。',
+    hint:'伏特計要「並聯」在待測元件的兩端，而且「+」端接電位高（靠近電池正極）的一側。',
     check:(s,node)=> {
       const r=s(); if(r.short) return [false,'⚠️ 短路！'];
+      { const p=meterPolarity(r); if(p) return [false,p]; }
       if(!(lit(r,'L1')&&lit(r,'L2'))) return [false,'L1、L2 還沒有同時亮。'];
       if(lit(s({remove:'L1'}),'L2')) return [false,'請維持串聯電路。'];
       const vSet=[node('V.+'),node('V.-')].sort().join(), lSet=[node('L1.a'),node('L1.b')].sort().join();
@@ -160,13 +176,22 @@ function errBox(e, retry){ h(`<div class="card"><h2>⚠️ 出了點問題</h2><
   <div class="row" style="margin-top:12px"><button id="retry">再試一次</button><button class="sec" id="out">登出</button></div></div>`);
   $('retry').onclick=retry||boot; $('out').onclick=async()=>{await EscApi.signOut(); location.reload();}; }
 
+/* 題目圖、詳解圖：點一下放大，再點一下縮回 */
+document.addEventListener('click',e=>{ const z=$('zoom');
+  if(e.target.closest('#zoom')){ z.classList.remove('on'); return; }
+  const im=e.target.closest('img.qimg,.msg img'); if(!im) return;
+  z.querySelector('img').src=im.src; z.classList.add('on'); });
+
 function setState(d){ G=d; offset=d.now-Date.now(); $('who').textContent=`${d.team.name}｜得分 ${d.team.score}`; }
 function setEnds(endsAt){ if(G&&endsAt) G.team.endsAt=endsAt; }
 
+/** 上方計時列：已用（含答錯、提示扣的秒數）＋剩餘 */
+function showClock(left){ const used=Math.max(0,S().minutes*60-left);
+  $('timer').innerHTML=`<small>已用</small>${fmt(used)}<small>剩餘</small>${fmt(left)}`; }
 function startTimer(){
   clearInterval(tick);
   tick=setInterval(async()=>{
-    const t=timeLeft(); $('timer').textContent=fmt(t);
+    const t=timeLeft(); showClock(t);
     if(t<=0){ clearInterval(tick); try{ setState(await call('state',{teamId:G.team.id})); }catch(e){} route(); }
   },500);
 }
@@ -264,9 +289,9 @@ async function renderQuiz(L){
   let sel=-1;
   const img=u=>`<img class="qimg" src="${esc(u)}" alt="題目圖片">`;
   h(`<div class="card"><span class="tag">${esc(L.title)}${Q.tag?'・'+esc(Q.tag):''}</span>${prog(Q.total,Q.qi)}
-    <h2>第 ${Q.qi+1} 題</h2><p class="stem">${esc(Q.stem)}</p>${Q.stemImages.map(img).join('')}
+    <h2>第 ${Q.qi+1} 題</h2><p class="stem">${rich(Q.stem)}</p>${Q.stemImages.map(img).join('')}
     ${Q.input?`<div class="row"><input id="val" type="text" inputmode="decimal" autocomplete="off" placeholder="輸入數值"><span style="flex:0 0 auto">${esc(Q.input.unit)}</span></div>`
-      :Q.options.map((o,i)=>`<button class="opt" data-i="${i}">(${'ABCD'[i]}) ${esc(o.text)}${o.images.map(u=>`<img src="${esc(u)}" alt="">`).join('')}</button>`).join('')}
+      :Q.options.map((o,i)=>`<button class="opt" data-i="${i}">(${'ABCD'[i]}) ${rich(o.text)}${o.images.map(u=>`<img src="${esc(u)}" alt="">`).join('')}</button>`).join('')}
     ${answerBox()}</div>`);
   document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{ if(b.classList.contains('gone')) return; document.querySelectorAll('.opt').forEach(x=>x.classList.remove('sel')); b.classList.add('sel'); sel=+b.dataset.i;});
   const doHint=async(silent)=>{ try{ const r=await call('hint',{teamId:G.team.id}); setEnds(r.endsAt);
@@ -283,7 +308,7 @@ async function renderQuiz(L){
     btn.disabled=true;
     let r; try{ r=await call('answer',{teamId:G.team.id, qid:Q.qid, answer, reason}); }catch(e){ btn.disabled=false; return resync(e); }
     if(r.correct){
-      showMsg('ok',`✅ 正確！+${r.gained} 分${r.explanation?'\n'+esc(r.explanation):''}${(r.explanationImages||[]).map(u=>`<img src="${esc(u)}" alt="">`).join('')}`);
+      showMsg('ok',`✅ 正確！+${r.gained} 分${r.explanation?'\n'+rich(r.explanation):''}${(r.explanationImages||[]).map(u=>`<img src="${esc(u)}" alt="">`).join('')}`);
       document.querySelectorAll('.opt,#val,#hint').forEach(x=>x.disabled=true);
       after(L, r, route);
     } else {
@@ -311,9 +336,25 @@ function renderCircuit(L){
     ${answerBox()}</div>`);
   const sv=$('sv');
   const sim=(o={})=>solveCircuit(COMPS,C.wires,Object.assign({switchClosed:C.sw},o));
+  /** 導線路徑：和先畫的導線交叉（沒有共用接點）時，畫半圓弧跨過去，表示兩條線沒有接觸 */
+  function wirePath(i){
+    const [a,b]=C.wires[i], [x1,y1]=pos[a], [x2,y2]=pos[b], dx=x2-x1, dy=y2-y1, len=Math.hypot(dx,dy), R=7;
+    const ts=[];
+    for(let j=0;j<i;j++){ const [c,d]=C.wires[j]; if([a,b].includes(c)||[a,b].includes(d)) continue;
+      const [x3,y3]=pos[c], [x4,y4]=pos[d], ex=x4-x3, ey=y4-y3, den=dx*ey-dy*ex; if(Math.abs(den)<1e-9) continue;
+      const t=((x3-x1)*ey-(y3-y1)*ex)/den, u=((x3-x1)*dy-(y3-y1)*dx)/den;
+      if(t*len>R+2&&(1-t)*len>R+2&&u>0.02&&u<0.98) ts.push(t); }
+    ts.sort((p,q)=>p-q);
+    let d=`M${x1} ${y1}`, last=-1;
+    const ux=dx/len, uy=dy/len, sw=(ux>0||(ux===0&&uy>0))?1:0;   // 弧一律往上（左）拱
+    ts.forEach(t=>{ if(last>=0&&(t-last)*len<2*R+2) return; last=t;
+      const px=x1+dx*t, py=y1+dy*t;
+      d+=` L${(px-ux*R).toFixed(1)} ${(py-uy*R).toFixed(1)} A${R} ${R} 0 0 ${sw} ${(px+ux*R).toFixed(1)} ${(py+uy*R).toFixed(1)}`; });
+    return d+` L${x2} ${y2}`;
+  }
   function draw(){
     const r=sim(); let s='';
-    C.wires.forEach(([a,b],i)=>{ s+=`<line x1="${pos[a][0]}" y1="${pos[a][1]}" x2="${pos[b][0]}" y2="${pos[b][1]}" stroke="#ff8a3d" stroke-width="4" stroke-linecap="round"/>
+    C.wires.forEach(([a,b],i)=>{ s+=`<path d="${wirePath(i)}" fill="none" stroke="#ff8a3d" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
       <line data-w="${i}" x1="${pos[a][0]}" y1="${pos[a][1]}" x2="${pos[b][0]}" y2="${pos[b][1]}" stroke="transparent" stroke-width="18"/>`; });
     COMPS.forEach(c=>{ const [x,y]=c.c, [[,ax,ay],[,bx,by]]=c.t;
       if(c.type==='battery') s+=`<line x1="${ax}" y1="${ay}" x2="${ax}" y2="190" stroke="#8fa3bf" stroke-width="3"/><line x1="${bx}" y1="210" x2="${bx}" y2="${by}" stroke="#8fa3bf" stroke-width="3"/>
@@ -325,16 +366,16 @@ function renderCircuit(L){
         <text x="${x}" y="${y+28}" fill="#8fa3bf" font-size="12" text-anchor="middle">開關 S（${C.sw?'閉合':'斷開'}）</text></g>`;
       else { const lineIn=`<line x1="${ax}" y1="${ay}" x2="${x-20}" y2="${y}" stroke="#8fa3bf" stroke-width="3"/><line x1="${x+20}" y1="${y}" x2="${bx}" y2="${by}" stroke="#8fa3bf" stroke-width="3"/>`;
         if(c.type==='bulb'){ const i=r.comp[c.id]?Math.abs(r.comp[c.id].i):0, br=r.short?0:Math.min(1,i*i*c.R/3.6);
-          s+=lineIn+`<circle cx="${x}" cy="${y}" r="${20+br*14}" fill="rgba(255,210,60,${br*0.45})"/><circle cx="${x}" cy="${y}" r="20" fill="${br>0.01?`rgba(255,220,90,${0.35+br*0.65})`:'#1f2d42'}" stroke="#fff" stroke-width="2"/>
-            <path d="M${x-9} ${y-9}L${x+9} ${y+9}M${x+9} ${y-9}L${x-9} ${y+9}" stroke="#fff" stroke-width="2"/><text x="${x}" y="${y-28}" fill="#fff" font-size="13" text-anchor="middle">${c.label}</text>`; }
+          s+=lineIn+`<circle cx="${x}" cy="${y}" r="${20+br*14}" fill="rgba(255,210,60,${br*0.45})"/>${br>0.01?`<circle cx="${x}" cy="${y}" r="20" fill="rgba(255,220,90,${0.55+br*0.45})" stroke="#ffe9a8" stroke-width="2"/>`
+              :`<circle cx="${x}" cy="${y}" r="20" fill="#9aa8bb" stroke="#fff" stroke-width="2"/><path d="M${x-10} ${y-10}L${x+10} ${y+10}M${x+10} ${y-10}L${x-10} ${y+10}" stroke="#0d1420" stroke-width="3"/>`}<text x="${x}" y="${y-28}" fill="#fff" font-size="13" text-anchor="middle">${c.label}</text>`; }
         else s+=lineIn+`<circle cx="${x}" cy="${y}" r="20" fill="#1f2d42" stroke="#5aa9ff" stroke-width="2"/><text x="${x}" y="${y+6}" fill="#5aa9ff" font-size="18" text-anchor="middle" font-weight="700">${c.type==='ammeter'?'A':'V'}</text>
           <text x="${x}" y="${y+36}" fill="#8fa3bf" font-size="12" text-anchor="middle">${c.label}</text><text x="${ax-4}" y="${ay-10}" fill="#ff6b6b" font-size="13">+</text><text x="${bx-4}" y="${by-10}" fill="#5aa9ff" font-size="13">−</text>`; }
       c.t.forEach(([id,tx,ty])=>{ s+=`<circle cx="${tx}" cy="${ty}" r="8" fill="${pick===id?'#ffc83d':'#e8eef7'}" stroke="#0d1420" stroke-width="2"/><circle data-t="${id}" cx="${tx}" cy="${ty}" r="17" fill="transparent"/>`; });
     });
     if(r.short) s+=`<text x="170" y="22" fill="#ff6b6b" font-size="16" text-anchor="middle" font-weight="700">⚠️ 短路！</text>`;
     sv.innerHTML=s;
-    $('mA').textContent=r.short?'過載':r.comp.A?Math.abs(r.comp.A.i).toFixed(2)+' A':'—';
-    $('mV').textContent=r.short?'—':r.comp.V?Math.abs(r.comp.V.dv).toFixed(2)+' V':'—';
+    $('mA').textContent=r.short?'過載':r.comp.A?(revA(r)?'接反！':Math.abs(r.comp.A.i).toFixed(2)+' A'):'—';
+    $('mV').textContent=r.short?'—':r.comp.V?(revV(r)?'接反！':Math.abs(r.comp.V.dv).toFixed(2)+' V'):'—';
   }
   sv.onclick=(e)=>{ const el=e.target, t=el.dataset.t, w=el.dataset.w;
     if(t){ if(!pick) pick=t; else if(pick===t) pick=null;
@@ -358,12 +399,12 @@ function renderCircuit(L){
 }
 
 function renderEnd(){
-  clearInterval(tick); $('timer').textContent=fmt(timeLeft());
+  clearInterval(tick); showClock(timeLeft());
   const win=G.team.status==='finish';
   h(`<div class="card center"><h1>${win?'🎉 供電恢復！':'⏰ 時間到'}</h1>
     ${win?`<p>完整密碼（依取得順序）：</p><div class="frag">${esc(G.team.frags.join(''))}</div><p><small>拿這組密碼去打開實體密碼鎖！</small></p>`
       :`<p>已取得碎片：${esc(G.team.frags.join(' ')||'無')}</p>`}
-    <p>得分 <b style="color:var(--acc);font-size:24px">${G.team.score}</b>${win?`　剩餘時間 ${fmt(timeLeft())}`:''}</p>
+    <p>得分 <b style="color:var(--acc);font-size:24px">${G.team.score}</b><br><small>總用時（含扣秒）</small> <b>${fmt(Math.max(0,S().minutes*60-timeLeft()))}</b>${win?`　<small>剩餘</small> <b>${fmt(timeLeft())}</b>`:''}</p>
     <button class="sec" id="again">回到開始畫面</button></div>`);
   $('again').onclick=()=>{ store.del(teamKey(CODE||G.session.code)); location.reload(); };
 }

@@ -144,6 +144,7 @@ function editView(s){
       return o; });
     const session={ id:s?.id, code:$('code').value.trim(), title:$('title').value, cls:$('cls').value, levels,
       settings:{ minutes:+$('minutes').value, penalty:+$('penalty').value, cooldown:+$('cooldown').value, input:$('input').value==='1', reason:$('reason').value==='1' } };
+    if(/-$/.test(session.code)){ $('msg').className='msg bad'; $('msg').textContent='場次代碼最後是「-」，請在後面補上班級或編號（例如 '+session.code+'901），學生才不會打錯。'; return; }
     $('save').disabled=true;
     try{ const id=await call('saveSession',{session}); SESSIONS=await call('listSessions'); progressView(SESSIONS.find(x=>x.id===id)); }
     catch(e){ $('save').disabled=false; $('msg').className='msg bad'; $('msg').textContent=e.message; }
@@ -190,7 +191,7 @@ async function load(){
       const top=Object.entries(q.answers).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([a,n])=>`${esc(a)}（${n}）`).join('、');
       return `<div style="margin:12px 0"><div class="row" style="justify-content:space-between"><b>${esc(q.qid)}　${esc(q.tag)}</b><span>${Math.round(q.rate*100)}%　<small>${q.wrong}/${q.attempts}</small></span></div>
         <div class="bar"><i style="width:${q.rate*100}%"></i></div>
-        ${q.stem?`<details><summary><small>題目與正解</small></summary><div class="stem">${esc(q.stem)}</div><small>正解：${esc(q.right)}</small></details>`:''}
+        ${q.stem?`<details><summary><small>題目與正解</small></summary><div class="stem">${esc(q.stem).replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/g,'<u>$1</u>')}</div><small>正解：${esc(q.right)}</small></details>`:''}
         ${top?`<small>常見錯答：${top}</small>`:''}
         ${q.reasons.length?`<details><summary><small>學生理由（${q.reasons.length}）</small></summary>${q.reasons.map(x=>`<div><small>${x.ok?'✅':'❌'} ${esc(x.team)}：</small>${esc(x.text)}</div>`).join('')}</details>`:''}</div>`;
     }).join('')||'<small>尚無資料</small>';
