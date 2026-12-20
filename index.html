@@ -165,7 +165,8 @@ let G=null;          // { session, team, levels, now }
 let offset=0;        // 伺服器時間 − 平板時間
 let tick=null;
 const teamKey=code=>'esc_team_'+code;
-const timeLeft=()=>G?Math.max(0,Math.round((G.team.endsAt-(Date.now()+offset))/1000)):0;
+/** 剩餘秒數；結束後（endedAt）固定在結束那一刻，不再跟著現在走 */
+const timeLeft=()=>G?Math.max(0,Math.round((G.team.endsAt-(G.team.endedAt||Date.now()+offset))/1000)):0;
 const S=()=>G.session.settings;
 
 const $app=document.getElementById('app');
@@ -270,6 +271,7 @@ function after(L, r, next){
   if(r.endsAt) setEnds(r.endsAt);
   if(!r.correct) return;
   G.team.score=r.score; G.team.li=r.li; G.team.qi=r.qi; G.team.status=r.status;
+  if(r.status!=='playing'&&!G.team.endedAt) G.team.endedAt=Date.now()+offset;
   if(r.cleared){ G.team.frags.push(r.cleared.fragment); L.fragment=r.cleared.fragment; }
   $('who').textContent=`${G.team.name}｜得分 ${G.team.score}`;
   const btn=$('sub'); btn.disabled=false;
@@ -561,7 +563,8 @@ function renderEnd(){
     ${win?`<p>完整密碼（依取得順序）：</p><div class="frag">${esc(G.team.frags.join(''))}</div><p><small>拿這組密碼去打開實體密碼鎖！</small></p>`
       :`<p>已取得碎片：${esc(G.team.frags.join(' ')||'無')}</p>`}
     <p>得分 <b style="color:var(--acc);font-size:24px">${G.team.score}</b><br><small>總用時（含扣秒）</small> <b>${fmt(Math.max(0,S().minutes*60-timeLeft()))}</b>${win?`　<small>剩餘</small> <b>${fmt(timeLeft())}</b>`:''}</p>
-    <button class="sec" id="again">回到開始畫面</button></div>`);
+    <p><small>${win?'這個場次的關卡都完成了！想挑戰其他關卡，請老師開新的場次。':'想再挑戰一次，請老師在教師端重設你們這一隊，或開新的場次。'}</small></p>
+    <button class="sec" id="again">離開</button></div>`);
   $('again').onclick=()=>{ store.del(teamKey(CODE||G.session.code)); location.reload(); };
 }
 
