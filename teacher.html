@@ -99,7 +99,7 @@ function editView(s){
     const units=c.units||d.units||[], stages=c.stages||d.stages||[];
     return `<div class="lv ${on?'':'off'}" data-lv="${d.id}">
       <div class="row"><label style="color:var(--txt);font-size:15px;display:flex;gap:6px;align-items:center;flex:1"><input type="checkbox" class="on" ${on?'checked':''}>
-        <b>${esc(d.title)}</b><small>${esc(d.chapter)}・${{quiz:'題目關',circuit:'接線關',physical:'實體關'}[d.type]||d.type}</small></label>
+        <b>${esc(d.title)}</b><small>${esc(d.chapter)}・${{quiz:'題目關',circuit:'接線關',optics:'光路關',physical:'實體關'}[d.type]||d.type}</small></label>
         <button class="sec sm up" type="button">↑</button><button class="sec sm down" type="button">↓</button></div>
       <div class="grid" style="margin-top:6px"><div><label>密碼碎片</label><input class="frag" value="${esc(c.fragment??d.fragment)}"></div>
         ${d.type==='quiz'?`<div><label>每隊題數</label><input class="n" type="number" min="1" max="20" value="${esc(c.n??d.n)}"></div>`:''}</div>
@@ -111,7 +111,7 @@ function editView(s){
           <label>任務說明（到哪裡、做什麼）</label><textarea class="psteps" rows="2">${esc(c.steps??d.steps??'')}</textarea>
           <label>提示（學生按提示時顯示，扣一半時間）</label><input class="phint" value="${esc(c.hint??d.hint??'')}">
           <small>比對時不分大小寫，空白、「-」「、」「,」都會忽略。</small>`
-        :`<small>任務：${d.tasks.map(t=>esc(t.tag)).join('、')}（在平板上模擬接線，判定在學生端）</small>`}
+        :`<small>任務：${d.tasks.map(t=>esc(t.tag)).join('、')}（${d.type==='optics'?'在平板上擺鏡子、透鏡':'在平板上模擬接線'}，判定在學生端）</small>`}
     </div>`;
   }).join('');
   $('app').innerHTML=`<div class="card"><h2>${s?'修改場次':'新增場次'}</h2>

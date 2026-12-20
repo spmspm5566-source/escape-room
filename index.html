@@ -249,7 +249,7 @@ function route(){
     return h(`<div class="card"><span class="tag">${esc(L.chapter)}</span><h2>${esc(L.title)}</h2><div class="npc">${esc(L.npc)}</div>
       <button id="n" style="width:100%">進入關卡</button></div>`), $('n').onclick=()=>{store.set(seen,1); route();};
   }
-  L.type==='quiz'?renderQuiz(L):L.type==='physical'?renderPhysical(L):renderCircuit(L);
+  L.type==='quiz'?renderQuiz(L):L.type==='physical'?renderPhysical(L):L.type==='optics'?renderOptics(L):renderCircuit(L);
 }
 function levelClear(L, frag){
   h(`<div class="card"><h2>🔓 關卡完成：${esc(L.title)}</h2><p>取得密碼碎片：</p><div class="frag">${esc(frag)}</div>
@@ -273,7 +273,7 @@ function after(L, r, next){
   if(r.cleared){ G.team.frags.push(r.cleared.fragment); L.fragment=r.cleared.fragment; }
   $('who').textContent=`${G.team.name}｜得分 ${G.team.score}`;
   const btn=$('sub'); btn.disabled=false;
-  btn.textContent=r.cleared?'領取碎片':L.type==='circuit'?'下一個任務':'下一題'; btn.onclick=()=>r.cleared?levelClear(L,r.cleared.fragment):next();
+  btn.textContent=r.cleared?'領取碎片':(L.type==='circuit'||L.type==='optics')?'下一個任務':'下一題'; btn.onclick=()=>r.cleared?levelClear(L,r.cleared.fragment):next();
 }
 /** 隊友已經答過（兩台平板）：重新讀狀態 */
 async function resync(e){
@@ -402,6 +402,132 @@ function renderCircuit(L){
     const [ok,why]=T.check(sim, t=>sim().node(t));
     btn.disabled=true;
     let r; try{ r=await call('circuit',{teamId:G.team.id, taskId:task.id, correct:ok, answer:C.wires.map(w=>w.join('-')).join(' ')+(C.sw?' S閉':' S開'), reason}); }
+    catch(e){ btn.disabled=false; return resync(e); }
+    if(r.correct){ showMsg('ok','✅ '+why+`（+${r.gained} 分）`); after(L, r, route); }
+    else { setEnds(r.endsAt); btn.disabled=false; showMsg('bad','❌ '+why+(r.penalty?`（扣 ${r.penalty} 秒）`:'')); cooldown(btn, r.cooldown); }
+  };
+  draw();
+}
+
+/* ========== 光路關：平面鏡導光、凸透鏡聚焦（判定在平板，伺服器記錄與計分） ========== */
+/** 任務 id 和伺服器 levels.ts 的 light-optics tasks 對應。座標以格子計，y 向下 */
+const OPTICS_TASKS = {
+  'O-M1': { kind:'mirror', title:'任務 1：把光反射到救援船',
+    desc:'雷射從左邊射進來。放 <b>1 面</b>平面鏡，讓光照到救援船 🚢。點格子可以放鏡子、換方向、再點一次拿掉。',
+    cols:8, rows:7, src:[0,1,1,0], dst:[5,6], icon:'🚢', walls:[], max:1,
+    hint:'光照到平面鏡時，入射角＝反射角；斜放 45° 的鏡子會讓光轉 90°。先找出光要在哪一格轉彎往下。' },
+  'O-M2': { kind:'mirror', title:'任務 2：繞過倒塌的牆',
+    desc:'燈塔裡的牆倒了，只剩一個缺口。最多用 <b>3 面</b>平面鏡，讓光穿過缺口照到塔頂的燈 💡。',
+    cols:8, rows:7, src:[0,5,1,0], dst:[7,0], icon:'💡', walls:[[6,0],[6,1],[6,2],[6,3],[6,5],[6,6]], max:3,
+    hint:'光要從牆的缺口往右穿過去：先讓光往上轉、到缺口那一列再轉向右，穿過去之後再往上。' },
+  'O-L1': { kind:'lens', title:'任務 3：把平行光聚到感光器',
+    desc:'三道平行主軸的光從左邊射進來。選一片透鏡，再點主軸上的位置放透鏡，讓三道光<b>聚在感光器上的同一點</b>。',
+    det:8, lenses:[{id:'cx',name:'凸透鏡',f:3,convex:true},{id:'cc',name:'凹透鏡',f:3,convex:false}],
+    hint:'平行主軸的光經過凸透鏡後會通過焦點，凹透鏡會讓光發散。透鏡到感光器的距離要剛好等於焦距。' },
+};
+/** 平面鏡格子的光線追蹤。「/」：(dx,dy)→(-dy,-dx)；「\」：(dx,dy)→(dy,dx) */
+function traceBeam(T, M){
+  let [x,y,dx,dy]=T.src; const path=[[x,y]], turns=[], wall=new Set(T.walls.map(w=>w.join()));
+  for(let k=0;k<200;k++){
+    x+=dx; y+=dy;
+    if(x<0||y<0||x>=T.cols||y>=T.rows){ path.push([x-dx*0.5,y-dy*0.5]); return {path,turns,hit:false,why:'光射出邊界了，沒有照到目標。'}; }
+    if(wall.has(x+','+y)){ path.push([x-dx*0.5,y-dy*0.5]); return {path,turns,hit:false,why:'光被牆擋住了。'}; }
+    path.push([x,y]);
+    if(x===T.dst[0]&&y===T.dst[1]) return {path,turns,hit:true};
+    const m=M[x+','+y];
+    if(m==='/'){ [dx,dy]=[-dy,-dx]; turns.push([x,y,m]); } else if(m==='\\'){ [dx,dy]=[dy,dx]; turns.push([x,y,m]); }
+  }
+  return {path,turns,hit:false,why:'光一直繞圈，沒有照到目標。'};
+}
+/** 薄透鏡：平行主軸、高度 h 的光經過位置 xl 的透鏡後，在 x 處的高度 */
+function lensRayY(lens, xl, h, x){ return lens.convex ? h*(1-(x-xl)/lens.f) : h*(1+(x-xl)/lens.f); }
+function opticsCheck(T, st){
+  if(T.kind==='mirror'){ const r=traceBeam(T, st.m||{}); return r.hit?[true,'光照到目標了！反射時入射角都等於反射角。']:[false,r.why]; }
+  const lens=T.lenses.find(l=>l.id===st.lens);
+  if(!lens||st.pos==null) return [false,'還沒放透鏡：先選一片透鏡，再點主軸上的位置。'];
+  if(!lens.convex) return [false,'凹透鏡會讓平行光發散，三道光不可能聚在一點。'];
+  const fx=st.pos+lens.f;
+  if(fx===T.det) return [true,'三道光聚在焦點上，剛好落在感光器！透鏡到感光器的距離＝焦距。'];
+  return [false,`光有會聚，但交點（焦點）在感光器的${fx<T.det?'前面':'後面'}：透鏡要往${fx<T.det?'右':'左'}移。`];
+}
+function renderOptics(L){
+  const task=L.tasks[G.team.qi]; const T=task&&OPTICS_TASKS[task.id];
+  if(!T) return errBox(new Error('學生端沒有這個光路任務（'+(task&&task.id)+'），請重新整理網頁'), route);
+  const ck='esc_optics_'+G.team.id+'_'+task.id;
+  const st=store.get(ck)||(T.kind==='mirror'?{m:{}}:{lens:null,pos:null});
+  const save=()=>store.set(ck,st);
+  h(`<div class="card"><span class="tag">${esc(L.title)}・${esc(task.tag)}</span>${prog(L.tasks.length,G.team.qi)}
+    <h2>${T.title}</h2><p class="task">${T.desc}</p>
+    <svg id="sv" viewBox="0 0 340 ${T.kind==='mirror'?300:300}"></svg>
+    ${T.kind==='lens'?`<div class="row" style="margin-top:8px">${T.lenses.map(l=>`<button class="sec lens" data-l="${l.id}">${l.name}（焦距 ${l.f} 格）</button>`).join('')}</div>`:''}
+    <p><small>${T.kind==='mirror'?`點格子放鏡子：／ → ＼ → 拿掉。已放 <b id="cnt">0</b>／${T.max} 面。`:'點主軸上的小圓點放透鏡；F 是焦點。'}</small></p>
+    <div class="row"><button class="warn" id="clr">重來</button></div>
+    ${answerBox()}</div>`);
+  const sv=$('sv');
+  function drawMirror(){
+    const C=40, ox=10, oy=10, cx=x=>ox+x*C+C/2, cy=y=>oy+y*C+C/2, r=traceBeam(T, st.m), wall=new Set(T.walls.map(w=>w.join()));
+    let s='';
+    for(let y=0;y<T.rows;y++) for(let x=0;x<T.cols;x++){ const k=x+','+y;
+      s+= wall.has(k)?`<rect x="${ox+x*C}" y="${oy+y*C}" width="${C}" height="${C}" fill="#5b4636" stroke="#2a1f17"/>`
+        :`<rect data-c="${k}" x="${ox+x*C+1}" y="${oy+y*C+1}" width="${C-2}" height="${C-2}" rx="4" fill="#16233a"/>`; }
+    // 光線
+    s+=`<polyline points="${r.path.map(([x,y])=>cx(x)+','+cy(y)).join(' ')}" fill="none" stroke="${r.hit?'#4cd98a':'#ff4d4d'}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" opacity=".9" pointer-events="none"/>`;
+    // 鏡子＋法線（虛線）
+    Object.entries(st.m).forEach(([k,m])=>{ const [x,y]=k.split(',').map(Number), x0=ox+x*C, y0=oy+y*C, d=6;
+      const [a,b,c,e]=m==='/'?[x0+d,y0+C-d,x0+C-d,y0+d]:[x0+d,y0+d,x0+C-d,y0+C-d];
+      s+=`<line x1="${a}" y1="${b}" x2="${c}" y2="${e}" stroke="#cfe3ff" stroke-width="5" stroke-linecap="round" pointer-events="none"/>`;
+      if(r.turns.some(t=>t[0]===x&&t[1]===y)){ const [p,q,u,v]=m==='/'?[x0+d,y0+d,x0+C-d,y0+C-d]:[x0+d,y0+C-d,x0+C-d,y0+d];
+        s+=`<line x1="${p}" y1="${q}" x2="${u}" y2="${v}" stroke="#ffc83d" stroke-width="1.5" stroke-dasharray="3 3" pointer-events="none"/>`; } });
+    // 雷射、目標
+    const [sx,sy]=T.src; s+=`<rect x="${ox+sx*C+4}" y="${oy+sy*C+10}" width="${C-8}" height="${C-20}" rx="4" fill="#ff4d4d" pointer-events="none"/><text x="${cx(sx)}" y="${oy+sy*C+8}" fill="#ff9a9a" font-size="10" text-anchor="middle" pointer-events="none">雷射</text>`;
+    const [tx,ty]=T.dst; s+=`<circle cx="${cx(tx)}" cy="${cy(ty)}" r="17" fill="${r.hit?'rgba(76,217,138,.35)':'rgba(255,255,255,.08)'}" stroke="${r.hit?'#4cd98a':'#8fa3bf'}" stroke-width="2" pointer-events="none"/><text x="${cx(tx)}" y="${cy(ty)+7}" font-size="20" text-anchor="middle" pointer-events="none">${T.icon}</text>`;
+    sv.innerHTML=s; $('cnt').textContent=Object.keys(st.m).length;
+  }
+  function drawLens(){
+    const U=32, ox=26, ay=150, px=x=>ox+x*U, H=[-2,0,2], lens=T.lenses.find(l=>l.id===st.lens), placed=lens&&st.pos!=null, X1=9.6;
+    let s=`<line x1="10" y1="${ay}" x2="330" y2="${ay}" stroke="#4a5d7a" stroke-width="1.5" stroke-dasharray="6 4"/><text x="12" y="${ay-6}" fill="#6f84a3" font-size="10">主軸</text>`;
+    // 感光器
+    const ok=opticsCheck(T,st)[0];
+    s+=`<rect x="${px(T.det)-4}" y="${ay-90}" width="8" height="180" rx="3" fill="${ok?'#4cd98a':'#8fa3bf'}"/><text x="${px(T.det)}" y="${ay+108}" fill="#8fa3bf" font-size="11" text-anchor="middle">感光器</text>`;
+    // 光線
+    H.forEach(hh=>{ const h=hh*U*0.9; let d;
+      if(!placed) d=`M${px(0)} ${ay-h} L${px(T.det)} ${ay-h}`;
+      else { const y2=x=>ay-lensRayY(lens,st.pos,h,x), xe=Math.min(T.det,X1);
+        d=`M${px(0)} ${ay-h} L${px(st.pos)} ${ay-h} L${px(xe)} ${y2(xe)}`;
+        if(!lens.convex&&hh) s+=`<line x1="${px(st.pos)}" y1="${ay-h}" x2="${px(st.pos-lens.f)}" y2="${ay}" stroke="#ff4d4d" stroke-width="1.5" stroke-dasharray="4 4" opacity=".6"/>`; }
+      s+=`<path d="${d}" fill="none" stroke="#ff4d4d" stroke-width="3" opacity=".9"/>`; });
+    // 可放透鏡的位置
+    for(let p=1;p<=7;p++) s+=`<circle cx="${px(p)}" cy="${ay}" r="5" fill="${st.pos===p?'#ffc83d':'#e8eef7'}" opacity=".8" pointer-events="none"/>`;
+    // 透鏡與焦點
+    if(placed){ const x=px(st.pos);
+      s+= lens.convex?`<ellipse cx="${x}" cy="${ay}" rx="9" ry="92" fill="rgba(120,190,255,.35)" stroke="#9fd0ff" stroke-width="2"/>`
+        :`<path d="M${x-10} ${ay-92} L${x+10} ${ay-92} Q${x+2} ${ay} ${x+10} ${ay+92} L${x-10} ${ay+92} Q${x-2} ${ay} ${x-10} ${ay-92} Z" fill="rgba(120,190,255,.35)" stroke="#9fd0ff" stroke-width="2"/>`;
+      [-1,1].forEach(sg=>{ const fx=st.pos+sg*lens.f; if(fx<0||fx>9.8) return;
+        s+=`<circle cx="${px(fx)}" cy="${ay}" r="4" fill="#ffc83d"/><text x="${px(fx)}" y="${ay+18}" fill="#ffc83d" font-size="12" text-anchor="middle">F</text>`; }); }
+    s+=`<text x="${px(0)}" y="${ay-80}" fill="#ff9a9a" font-size="10">平行光</text>`;
+    for(let p=1;p<=7;p++) s+=`<circle data-p="${p}" cx="${px(p)}" cy="${ay}" r="15" fill="transparent"/>`;
+    sv.innerHTML=s;
+    document.querySelectorAll('.lens').forEach(b=>{ b.style.borderColor=b.dataset.l===st.lens?'var(--acc)':'transparent'; b.style.borderWidth='2px'; b.style.borderStyle='solid'; });
+  }
+  const draw=()=>T.kind==='mirror'?drawMirror():drawLens();
+  sv.onclick=(e)=>{ const c=e.target.dataset.c, p=e.target.dataset.p;
+    if(c&&T.kind==='mirror'){ const cur=st.m[c];
+      if(!cur){ if(Object.keys(st.m).length>=T.max) return showMsg('info',`最多只能放 ${T.max} 面鏡子，先點一面拿掉。`); st.m[c]='/'; }
+      else if(cur==='/') st.m[c]='\\'; else delete st.m[c]; }
+    else if(p&&T.kind==='lens'){ st.pos=+p; if(!st.lens) showMsg('info','再選一片透鏡。'); }
+    else return;
+    save(); draw(); };
+  document.querySelectorAll('.lens').forEach(b=>b.onclick=()=>{ st.lens=b.dataset.l; save(); draw(); });
+  $('clr').onclick=()=>{ if(T.kind==='mirror') st.m={}; else { st.lens=null; st.pos=null; } save(); draw(); };
+  $('hint').onclick=async()=>{ try{ const r=await call('hint',{teamId:G.team.id}); setEnds(r.endsAt); showMsg('info','💡 '+T.hint); }catch(e){ resync(e); } };
+  const btn=$('sub');
+  btn.onclick=async()=>{
+    const reason=getReason(); if(reason===null) return showMsg('info','理由至少要 8 個字');
+    const [ok,why]=opticsCheck(T,st);
+    const answer=T.kind==='mirror'?(Object.entries(st.m).map(([k,v])=>`(${k})${v}`).join(' ')||'（沒放鏡子）')
+      :`${(T.lenses.find(l=>l.id===st.lens)||{name:'未選透鏡'}).name}@${st.pos??'未放'}`;
+    btn.disabled=true;
+    let r; try{ r=await call('circuit',{teamId:G.team.id, taskId:task.id, correct:ok, answer, reason}); }
     catch(e){ btn.disabled=false; return resync(e); }
     if(r.correct){ showMsg('ok','✅ '+why+`（+${r.gained} 分）`); after(L, r, route); }
     else { setEnds(r.endsAt); btn.disabled=false; showMsg('bad','❌ '+why+(r.penalty?`（扣 ${r.penalty} 秒）`:'')); cooldown(btn, r.cooldown); }
