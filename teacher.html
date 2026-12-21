@@ -38,6 +38,7 @@ small{color:var(--mute)}details{margin-top:6px}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="api.js"></script>
+<script src="qrcode.js"></script>
 <script>
 /* 城市大停電・教師端（v0.2）：場次存在 Supabase（escape_sessions），題目來源＝自然科闖關系統題庫 */
 const { call, esc } = window.EscApi;
@@ -158,6 +159,19 @@ function editView(s){
   };
 }
 
+/** 全螢幕 QR Code（投影用）：學生平板用相機掃描就會打開學生端並帶入場次代碼 */
+function showQR(link, code){
+  const q=qrcode(0,'M'); q.addData(link); q.make();
+  const ov=document.createElement('div');
+  ov.style.cssText='position:fixed;inset:0;z-index:99;background:#fff;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;cursor:pointer;text-align:center;padding:2vh';
+  ov.innerHTML=`<div style="font-size:4vh;font-weight:700">⚡ 城市大停電：用平板相機掃描加入</div>
+    <div style="width:min(70vh,85vw)">${q.createSvgTag({cellSize:8,margin:2,scalable:true})}</div>
+    <div style="font-size:3vh">場次代碼 <b style="font-size:6vh;letter-spacing:.15em">${esc(code)}</b></div>
+    <div style="font-size:2vh;color:#666">掃不到也可以打開 ${esc(link.replace(/\?.*/,''))} 輸入代碼　｜　點一下畫面關閉</div>`;
+  ov.querySelector('svg').style.cssText='width:100%;height:auto;display:block';
+  ov.onclick=()=>ov.remove(); document.body.appendChild(ov);
+}
+
 /* ========== 即時進度、錯題分析 ========== */
 function progressView(s){
   current=s; clearInterval(poll);
@@ -168,11 +182,12 @@ function progressView(s){
     <div class="grid"><div><small>場次代碼</small><div class="code">${esc(s.code)}</div></div>
       <div><small>本場主密碼（實體鎖）</small><div class="code">${esc(master)}</div></div></div>
     <div class="link" id="link">${esc(link)}</div>
-    <div class="row" style="margin-top:8px"><button class="sm" id="copy">複製學生連結</button><button class="sec sm" id="refresh">立即更新</button><small id="upd"></small></div></div>
+    <div class="row" style="margin-top:8px"><button class="sm" id="qr">📱 顯示 QR Code（投影給學生掃）</button><button class="sec sm" id="copy">複製學生連結</button><button class="sec sm" id="refresh">立即更新</button><small id="upd"></small></div></div>
   <div class="card"><h2>各組進度</h2><div class="scroll"><table><thead><tr><th>組別</th><th>目前關卡</th><th>已過關</th><th>得分</th><th>剩餘</th><th>錯誤／作答</th><th>提示</th><th>狀態</th><th></th></tr></thead><tbody id="tb"></tbody></table></div></div>
   <div class="card"><h2>錯題分析（依錯誤率排序）</h2><div id="qs"><small>尚無資料</small></div></div>`;
   $('back').onclick=listView; $('edit').onclick=()=>{clearInterval(poll); editView(s);};
   $('copy').onclick=()=>navigator.clipboard.writeText(link).then(()=>alert('已複製'));
+  $('qr').onclick=()=>showQR(link, s.code);
   $('refresh').onclick=load;
   $('toggle').onclick=async()=>{ const status=s.status==='open'?'closed':'open';
     if(status==='closed'&&!confirm('結束後學生就不能再加入（已在玩的組別可以繼續到時間結束）。確定結束？')) return;
