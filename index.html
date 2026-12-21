@@ -69,6 +69,18 @@ const COMPS = [
   {id:'A', type:'ammeter', label:'安培計', t:[['A.+',95,355],['A.-',175,355]], c:[135,355]},
   {id:'V', type:'voltmeter', label:'伏特計', t:[['V.+',215,355],['V.-',295,355]], c:[255,355]}
 ];
+/** 每隊的電池電壓、燈泡電阻（依隊伍 id 固定挑一組，同隊各台平板一樣；各隊不同，不能抄答案）
+ *  [V, R1, R2] → 串聯電流 I＝V÷(R1+R2)、L1 電壓＝I×R1，都挑成整齊的數字 */
+const CIRCUIT_SETS = [[6,10,10],[6,10,20],[6,5,10],[9,10,20],[9,15,15],[12,10,30],[12,20,20],[3,5,10],[9,5,10],[12,10,20],[6,20,10],[9,20,10]];
+let CP = {V:6, R1:10, R2:10, I:0.3, V1:3};
+function setCircuitParams(teamId){
+  let h=0; for(const ch of String(teamId)) h=(h*31+ch.charCodeAt(0))>>>0;
+  const [V,R1,R2]=CIRCUIT_SETS[h%CIRCUIT_SETS.length];
+  CP={V, R1, R2, I:V/(R1+R2), V1:V*R1/(R1+R2)};
+  COMPS.find(c=>c.id==='B').V=V; COMPS.find(c=>c.id==='L1').R=R1; COMPS.find(c=>c.id==='L2').R=R2;
+}
+const num=x=>String(+x.toFixed(2));
+const tv=x=>typeof x==='function'?x():x;
 // <solver>
 function gauss(A, n){
   for(let c=0;c<n;c++){
@@ -109,7 +121,7 @@ function solveCircuit(comps, wires, opt={}){
   const V=n=>n===nN?0:x[idx[n]];
   const out={short:false, batI:Math.abs(x[N]), comp:{}, node};
   els.forEach(([c,a,b,R])=>{const dv=V(a)-V(b); out.comp[c.id]={dv, i:dv/R};});
-  if(out.batI>3) out.short=true;   // 6V 電池合理電流上限
+  { const lim=1.5*bat.V*comps.filter(c=>c.type==='bulb').reduce((a,c)=>a+1/c.R,0); if(out.batI>lim) out.short=true; }   // 比兩燈並聯的電流還大很多＝短路
   return out;
 }
 const lit=(r,id)=>!r.short && r.comp[id] && Math.abs(r.comp[id].i)>0.05;
@@ -135,29 +147,31 @@ const CIRCUIT_TASKS = {
       return [true,'並聯成功！兩盞燈各自有一條路徑。'];
     } },
   'E-C2': { title:'任務 2：串聯並測量電流',
-    desc:'改成<b>串聯</b>，讓 L1、L2 都亮，並用<b>安培計</b>測量電路電流。<br>燈泡電阻各為 <b>10 Ω</b>、電池 <b>6 V</b>：先<b>算出電流</b>填在下面，答對後安培計才會顯示讀數。',
+    desc:()=>`改成<b>串聯</b>，讓 L1、L2 都亮，並用<b>安培計</b>測量電路電流。<br>電池 <b>${CP.V} V</b>、L1 <b>${CP.R1} Ω</b>、L2 <b>${CP.R2} Ω</b>：先<b>算出電流</b>填在下面，答對後安培計才會顯示讀數。`,
     hint:'安培計要「串聯」在電路中，電流從「+」端流入。串聯的總電阻＝各電阻相加，再用 I＝V÷R。',
-    calc:{label:'電路電流 I', unit:'A', value:0.3, tol:0.01}, hideA:true,
+    calc:{label:'電路電流 I', unit:'A'}, hideA:true,
     check:(s,node,val)=> {
       const r=s(); if(r.short) return [false,'⚠️ 短路！安培計電阻極小，不能直接接在電池兩端或並聯在燈泡上。'];
       { const p=meterPolarity(r); if(p) return [false,p]; }
       if(!(lit(r,'L1')&&lit(r,'L2'))) return [false,'L1、L2 還沒有同時亮。'];
       if(lit(s({remove:'L1'}),'L2')) return [false,'目前不是串聯：拿掉 L1 後 L2 還亮著。'];
-      const a=r.comp.A; if(!a||Math.abs(Math.abs(a.i)-0.3)>0.02) return [false,'安培計沒有測到電路電流，它應該串聯在電路裡。'];
-      if(Math.abs(val-0.3)>0.01) return [false,'電路接對了，但電流算錯了：串聯時總電阻是兩個燈泡的電阻相加。'];
-      return [true,'串聯成功！總電阻 20 Ω，I = 6 ÷ 20 = 0.3 A。'];
+      const a=r.comp.A; if(!a||Math.abs(Math.abs(a.i)-CP.I)>0.02) return [false,'安培計沒有測到電路電流，它應該串聯在電路裡。'];
+      if(Math.abs(val-CP.I)>0.01) return [false,'電路接對了，但電流算錯了。提示：串聯總電阻 R＝R1＋R2，電流 I＝V÷R。'];
+      return [true,`串聯成功！總電阻 ${CP.R1}＋${CP.R2}＝${CP.R1+CP.R2} Ω，I＝${CP.V}÷${CP.R1+CP.R2}＝${num(CP.I)} A。`];
     } },
   'E-C3': { title:'任務 3：測量 L1 兩端電壓',
-    desc:'維持串聯（兩燈都亮），用<b>伏特計</b>測出 <b>L1 兩端的電壓</b>。',
+    desc:()=>`維持串聯（兩燈都亮），用<b>伏特計</b>接在 <b>L1 兩端</b>。<br>接好並閉合開關後會顯示電路電流，再用 L1 的電阻 <b>${CP.R1} Ω</b> <b>算出 L1 兩端的電壓</b>填在下面，答對後伏特計才會顯示讀數。`,
     hint:'伏特計要「並聯」在待測元件的兩端，而且「+」端接電位高（靠近電池正極）的一側。',
-    check:(s,node)=> {
+    calc:{label:'L1 兩端電壓 V', unit:'V'}, hideV:true, showI:true,
+    check:(s,node,val)=> {
       const r=s(); if(r.short) return [false,'⚠️ 短路！'];
       { const p=meterPolarity(r); if(p) return [false,p]; }
       if(!(lit(r,'L1')&&lit(r,'L2'))) return [false,'L1、L2 還沒有同時亮。'];
       if(lit(s({remove:'L1'}),'L2')) return [false,'請維持串聯電路。'];
       const vSet=[node('V.+'),node('V.-')].sort().join(), lSet=[node('L1.a'),node('L1.b')].sort().join();
       if(vSet!==lSet) return [false,'伏特計沒有接在 L1 的兩端。'];
-      return [true,'正確！串聯時兩個相同燈泡平分電壓，L1 兩端為 3 V。'];
+      if(Math.abs(val-CP.V1)>0.05) return [false,`電路接對了，但電壓算錯了。提示：歐姆定律 V＝I×R，用電路電流 ${num(CP.I)} A 乘上 L1 的電阻 ${CP.R1} Ω。`];
+      return [true,`正確！V＝I×R＝${num(CP.I)}×${CP.R1}＝${num(CP.V1)} V。`];
     } }
 };
 
@@ -326,15 +340,16 @@ async function renderQuiz(L){
 function renderCircuit(L){
   const task=L.tasks[G.team.qi]; const T=task&&CIRCUIT_TASKS[task.id];
   if(!T) return errBox(new Error('學生端沒有這個接線任務（'+(task&&task.id)+'），請重新整理網頁'), route);
+  setCircuitParams(G.team.id);
   const ck='esc_circuit_'+G.team.id;
   const C=store.get(ck)||{wires:[],sw:false};
   const save=()=>store.set(ck,C);
   const pos={}; COMPS.forEach(c=>c.t.forEach(t=>pos[t[0]]=[t[1],t[2]]));
   let pick=null, shownA=false;
   h(`<div class="card"><span class="tag">${esc(L.title)}・${esc(task.tag)}</span>${prog(L.tasks.length,G.team.qi)}
-    <h2>${T.title}</h2><p class="task">${T.desc}</p>
+    <h2>${T.title}</h2><p class="task">${tv(T.desc)}</p>
     <svg id="sv" viewBox="0 0 340 400"></svg>
-    <div class="meters"><div>安培計<b id="mA">—</b></div><div>伏特計<b id="mV">—</b></div></div>
+    <div class="meters"><div>安培計<b id="mA">—</b></div><div>伏特計<b id="mV">—</b></div>${T.showI?'<div>電路電流<b id="mI">—</b></div>':''}</div>
     ${T.calc?`<label>${T.calc.label} ＝ <input id="calc" inputmode="decimal" autocomplete="off" style="width:7em;display:inline-block" value="${esc(C.calc||'')}"> ${T.calc.unit}</label>`:''}
     <p><small>點一個接點再點另一個就能接上導線；點導線可以刪除；點開關可以切換開或關。</small></p>
     <div class="row"><button class="warn" id="clr">清除導線</button></div>
@@ -376,12 +391,12 @@ function renderCircuit(L){
       if(c.type==='battery') s+=`<line x1="${ax}" y1="${ay}" x2="${ax}" y2="190" stroke="#8fa3bf" stroke-width="3"/><line x1="${bx}" y1="210" x2="${bx}" y2="${by}" stroke="#8fa3bf" stroke-width="3"/>
         <line x1="22" y1="190" x2="58" y2="190" stroke="#fff" stroke-width="4"/><line x1="30" y1="210" x2="50" y2="210" stroke="#fff" stroke-width="7"/>
         <text x="${ax+14}" y="${ay+5}" fill="#ff6b6b" font-size="16">+</text><text x="${bx+14}" y="${by+5}" fill="#5aa9ff" font-size="16">−</text>
-        <text x="62" y="205" fill="#8fa3bf" font-size="12">6V</text>`;
+        <text x="62" y="205" fill="#8fa3bf" font-size="12">${c.V}V</text>`;
       else if(c.type==='switch') s+=`<g data-sw="1"><rect x="${ax}" y="${ay-25}" width="${bx-ax}" height="40" fill="transparent"/>
         <line x1="${ax}" y1="${ay}" x2="${C.sw?bx:bx-15}" y2="${C.sw?by:by-22}" stroke="${C.sw?'#4cd98a':'#fff'}" stroke-width="4"/>
         <text x="${x}" y="${y+28}" fill="#8fa3bf" font-size="12" text-anchor="middle">開關 S（${C.sw?'閉合':'斷開'}）</text></g>`;
       else { const lineIn=`<line x1="${ax}" y1="${ay}" x2="${x-20}" y2="${y}" stroke="#8fa3bf" stroke-width="3"/><line x1="${x+20}" y1="${y}" x2="${bx}" y2="${by}" stroke="#8fa3bf" stroke-width="3"/>`;
-        if(c.type==='bulb'){ const i=r.comp[c.id]?Math.abs(r.comp[c.id].i):0, br=r.short?0:Math.min(1,i*i*c.R/3.6);
+        if(c.type==='bulb'){ const i=r.comp[c.id]?Math.abs(r.comp[c.id].i):0, br=r.short?0:Math.min(1,(i*c.R/CP.V)**2);
           s+=lineIn+`<circle cx="${x}" cy="${y}" r="${20+br*14}" fill="rgba(255,210,60,${br*0.45})"/>${br>0.01?`<circle cx="${x}" cy="${y}" r="20" fill="rgba(255,220,90,${0.55+br*0.45})" stroke="#ffe9a8" stroke-width="2"/>`
               :`<circle cx="${x}" cy="${y}" r="20" fill="#9aa8bb" stroke="#fff" stroke-width="2"/><path d="M${x-10} ${y-10}L${x+10} ${y+10}M${x+10} ${y-10}L${x-10} ${y+10}" stroke="#0d1420" stroke-width="3"/>`}<text x="${x}" y="${y-28}" fill="#fff" font-size="13" text-anchor="middle">${c.label}</text><text x="${x}" y="${y+40}" fill="#ffc83d" font-size="12" text-anchor="middle">${c.R} Ω</text>`; }
         else s+=lineIn+`<circle cx="${x}" cy="${y}" r="20" fill="#1f2d42" stroke="#5aa9ff" stroke-width="2"/><text x="${x}" y="${y+6}" fill="#5aa9ff" font-size="18" text-anchor="middle" font-weight="700">${c.type==='ammeter'?'A':'V'}</text>
@@ -391,7 +406,8 @@ function renderCircuit(L){
     if(r.short) s+=`<text x="170" y="22" fill="#ff6b6b" font-size="16" text-anchor="middle" font-weight="700">⚠️ 短路！</text>`;
     sv.innerHTML=s;
     $('mA').textContent=r.short?'過載':r.comp.A?(revA(r)?'接反！':T.hideA&&!shownA?'？ A':Math.abs(r.comp.A.i).toFixed(2)+' A'):'—';
-    $('mV').textContent=r.short?'—':r.comp.V?(revV(r)?'接反！':Math.abs(r.comp.V.dv).toFixed(2)+' V'):'—';
+    $('mV').textContent=r.short?'—':r.comp.V?(revV(r)?'接反！':T.hideV&&!shownA?'？ V':Math.abs(r.comp.V.dv).toFixed(2)+' V'):'—';
+    if(T.showI) $('mI').textContent=!r.short&&lit(r,'L1')?num(Math.abs(r.comp.L1.i))+' A':'—';
   }
   sv.onclick=(e)=>{ const el=e.target, t=el.dataset.t, w=el.dataset.w;
     if(t){ if(!pick) pick=t; else if(pick===t) pick=null;
@@ -400,7 +416,7 @@ function renderCircuit(L){
     else if(el.closest('[data-sw]')){ C.sw=!C.sw; save(); }
     draw(); };
   $('clr').onclick=()=>{ C.wires=[]; pick=null; save(); draw(); };
-  $('hint').onclick=async()=>{ try{ const r=await call('hint',{teamId:G.team.id}); setEnds(r.endsAt); showMsg('info','💡 '+T.hint); }catch(e){ resync(e); } };
+  $('hint').onclick=async()=>{ try{ const r=await call('hint',{teamId:G.team.id}); setEnds(r.endsAt); showMsg('info','💡 '+tv(T.hint)); }catch(e){ resync(e); } };
   const btn=$('sub');
   btn.onclick=async()=>{
     const reason=getReason(); if(reason===null) return showMsg('info','理由至少要 8 個字');
@@ -410,7 +426,7 @@ function renderCircuit(L){
     btn.disabled=true;
     let r; try{ r=await call('circuit',{teamId:G.team.id, taskId:task.id, correct:ok, answer:C.wires.map(w=>w.join('-')).join(' ')+(C.sw?' S閉':' S開')+(T.calc?' I='+(raw||'未填'):''), reason}); }
     catch(e){ btn.disabled=false; return resync(e); }
-    if(r.correct){ if(T.hideA){ shownA=true; draw(); } showMsg('ok','✅ '+why+`（+${r.gained} 分）`); after(L, r, route); }
+    if(r.correct){ if(T.calc){ shownA=true; C.calc=''; save(); draw(); } showMsg('ok','✅ '+why+`（+${r.gained} 分）`); after(L, r, route); }
     else { setEnds(r.endsAt); btn.disabled=false; showMsg('bad','❌ '+why+(r.penalty?`（扣 ${r.penalty} 秒）`:'')); cooldown(btn, r.cooldown); }
   };
   draw();
