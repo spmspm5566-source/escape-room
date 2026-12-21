@@ -135,14 +135,16 @@ const CIRCUIT_TASKS = {
       return [true,'並聯成功！兩盞燈各自有一條路徑。'];
     } },
   'E-C2': { title:'任務 2：串聯並測量電流',
-    desc:'改成<b>串聯</b>，讓 L1、L2 都亮，並用<b>安培計</b>正確測出電路電流。',
-    hint:'安培計要「串聯」在電路中，電流從「+」端流入；燈泡電阻各為 10 Ω。',
-    check:(s)=> {
+    desc:'改成<b>串聯</b>，讓 L1、L2 都亮，並用<b>安培計</b>測量電路電流。<br>燈泡電阻各為 <b>10 Ω</b>、電池 <b>6 V</b>：先<b>算出電流</b>填在下面，答對後安培計才會顯示讀數。',
+    hint:'安培計要「串聯」在電路中，電流從「+」端流入。串聯的總電阻＝各電阻相加，再用 I＝V÷R。',
+    calc:{label:'電路電流 I', unit:'A', value:0.3, tol:0.01}, hideA:true,
+    check:(s,node,val)=> {
       const r=s(); if(r.short) return [false,'⚠️ 短路！安培計電阻極小，不能直接接在電池兩端或並聯在燈泡上。'];
       { const p=meterPolarity(r); if(p) return [false,p]; }
       if(!(lit(r,'L1')&&lit(r,'L2'))) return [false,'L1、L2 還沒有同時亮。'];
       if(lit(s({remove:'L1'}),'L2')) return [false,'目前不是串聯：拿掉 L1 後 L2 還亮著。'];
       const a=r.comp.A; if(!a||Math.abs(Math.abs(a.i)-0.3)>0.02) return [false,'安培計沒有測到電路電流，它應該串聯在電路裡。'];
+      if(Math.abs(val-0.3)>0.01) return [false,'電路接對了，但電流算錯了：串聯時總電阻是兩個燈泡的電阻相加。'];
       return [true,'串聯成功！總電阻 20 Ω，I = 6 ÷ 20 = 0.3 A。'];
     } },
   'E-C3': { title:'任務 3：測量 L1 兩端電壓',
@@ -328,11 +330,12 @@ function renderCircuit(L){
   const C=store.get(ck)||{wires:[],sw:false};
   const save=()=>store.set(ck,C);
   const pos={}; COMPS.forEach(c=>c.t.forEach(t=>pos[t[0]]=[t[1],t[2]]));
-  let pick=null;
+  let pick=null, shownA=false;
   h(`<div class="card"><span class="tag">${esc(L.title)}・${esc(task.tag)}</span>${prog(L.tasks.length,G.team.qi)}
     <h2>${T.title}</h2><p class="task">${T.desc}</p>
     <svg id="sv" viewBox="0 0 340 400"></svg>
     <div class="meters"><div>安培計<b id="mA">—</b></div><div>伏特計<b id="mV">—</b></div></div>
+    ${T.calc?`<label>${T.calc.label} ＝ <input id="calc" inputmode="decimal" autocomplete="off" style="width:7em;display:inline-block" value="${esc(C.calc||'')}"> ${T.calc.unit}</label>`:''}
     <p><small>點一個接點再點另一個就能接上導線；點導線可以刪除；點開關可以切換開或關。</small></p>
     <div class="row"><button class="warn" id="clr">清除導線</button></div>
     ${answerBox()}</div>`);
@@ -380,14 +383,14 @@ function renderCircuit(L){
       else { const lineIn=`<line x1="${ax}" y1="${ay}" x2="${x-20}" y2="${y}" stroke="#8fa3bf" stroke-width="3"/><line x1="${x+20}" y1="${y}" x2="${bx}" y2="${by}" stroke="#8fa3bf" stroke-width="3"/>`;
         if(c.type==='bulb'){ const i=r.comp[c.id]?Math.abs(r.comp[c.id].i):0, br=r.short?0:Math.min(1,i*i*c.R/3.6);
           s+=lineIn+`<circle cx="${x}" cy="${y}" r="${20+br*14}" fill="rgba(255,210,60,${br*0.45})"/>${br>0.01?`<circle cx="${x}" cy="${y}" r="20" fill="rgba(255,220,90,${0.55+br*0.45})" stroke="#ffe9a8" stroke-width="2"/>`
-              :`<circle cx="${x}" cy="${y}" r="20" fill="#9aa8bb" stroke="#fff" stroke-width="2"/><path d="M${x-10} ${y-10}L${x+10} ${y+10}M${x+10} ${y-10}L${x-10} ${y+10}" stroke="#0d1420" stroke-width="3"/>`}<text x="${x}" y="${y-28}" fill="#fff" font-size="13" text-anchor="middle">${c.label}</text>`; }
+              :`<circle cx="${x}" cy="${y}" r="20" fill="#9aa8bb" stroke="#fff" stroke-width="2"/><path d="M${x-10} ${y-10}L${x+10} ${y+10}M${x+10} ${y-10}L${x-10} ${y+10}" stroke="#0d1420" stroke-width="3"/>`}<text x="${x}" y="${y-28}" fill="#fff" font-size="13" text-anchor="middle">${c.label}</text><text x="${x}" y="${y+40}" fill="#ffc83d" font-size="12" text-anchor="middle">${c.R} Ω</text>`; }
         else s+=lineIn+`<circle cx="${x}" cy="${y}" r="20" fill="#1f2d42" stroke="#5aa9ff" stroke-width="2"/><text x="${x}" y="${y+6}" fill="#5aa9ff" font-size="18" text-anchor="middle" font-weight="700">${c.type==='ammeter'?'A':'V'}</text>
           <text x="${x}" y="${y+36}" fill="#8fa3bf" font-size="12" text-anchor="middle">${c.label}</text><text x="${ax-4}" y="${ay-10}" fill="#ff6b6b" font-size="13">+</text><text x="${bx-4}" y="${by-10}" fill="#5aa9ff" font-size="13">−</text>`; }
       c.t.forEach(([id,tx,ty])=>{ s+=`<circle cx="${tx}" cy="${ty}" r="8" fill="${pick===id?'#ffc83d':'#e8eef7'}" stroke="#0d1420" stroke-width="2"/><circle data-t="${id}" cx="${tx}" cy="${ty}" r="17" fill="transparent"/>`; });
     });
     if(r.short) s+=`<text x="170" y="22" fill="#ff6b6b" font-size="16" text-anchor="middle" font-weight="700">⚠️ 短路！</text>`;
     sv.innerHTML=s;
-    $('mA').textContent=r.short?'過載':r.comp.A?(revA(r)?'接反！':Math.abs(r.comp.A.i).toFixed(2)+' A'):'—';
+    $('mA').textContent=r.short?'過載':r.comp.A?(revA(r)?'接反！':T.hideA&&!shownA?'？ A':Math.abs(r.comp.A.i).toFixed(2)+' A'):'—';
     $('mV').textContent=r.short?'—':r.comp.V?(revV(r)?'接反！':Math.abs(r.comp.V.dv).toFixed(2)+' V'):'—';
   }
   sv.onclick=(e)=>{ const el=e.target, t=el.dataset.t, w=el.dataset.w;
@@ -401,11 +404,13 @@ function renderCircuit(L){
   const btn=$('sub');
   btn.onclick=async()=>{
     const reason=getReason(); if(reason===null) return showMsg('info','理由至少要 8 個字');
-    const [ok,why]=T.check(sim, t=>sim().node(t));
+    const raw=T.calc?$('calc').value.replace(/[０-９．－]/g,ch=>String.fromCharCode(ch.charCodeAt(0)-0xFEE0)).replace(/[^0-9.\-]/g,''):'', val=raw===''||isNaN(+raw)?null:+raw;
+    if(T.calc){ C.calc=$('calc').value; save(); if(val===null) return showMsg('info','請先把算出來的'+T.calc.label+'（單位 '+T.calc.unit+'）填在下面再送出。'); }
+    const [ok,why]=T.check(sim, t=>sim().node(t), val);
     btn.disabled=true;
-    let r; try{ r=await call('circuit',{teamId:G.team.id, taskId:task.id, correct:ok, answer:C.wires.map(w=>w.join('-')).join(' ')+(C.sw?' S閉':' S開'), reason}); }
+    let r; try{ r=await call('circuit',{teamId:G.team.id, taskId:task.id, correct:ok, answer:C.wires.map(w=>w.join('-')).join(' ')+(C.sw?' S閉':' S開')+(T.calc?' I='+(raw||'未填'):''), reason}); }
     catch(e){ btn.disabled=false; return resync(e); }
-    if(r.correct){ showMsg('ok','✅ '+why+`（+${r.gained} 分）`); after(L, r, route); }
+    if(r.correct){ if(T.hideA){ shownA=true; draw(); } showMsg('ok','✅ '+why+`（+${r.gained} 分）`); after(L, r, route); }
     else { setEnds(r.endsAt); btn.disabled=false; showMsg('bad','❌ '+why+(r.penalty?`（扣 ${r.penalty} 秒）`:'')); cooldown(btn, r.cooldown); }
   };
   draw();
