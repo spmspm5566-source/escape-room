@@ -70,8 +70,12 @@ const COMPS = [
   {id:'V', type:'voltmeter', label:'伏特計', t:[['V.+',215,355],['V.-',295,355]], c:[255,355]}
 ];
 /** 每隊的電池電壓、燈泡電阻（依隊伍 id 固定挑一組，同隊各台平板一樣；各隊不同，不能抄答案）
- *  [V, R1, R2] → 串聯電流 I＝V÷(R1+R2)、L1 電壓＝I×R1，都挑成整齊的數字 */
-const CIRCUIT_SETS = [[6,10,10],[6,10,20],[6,5,10],[9,10,20],[9,15,15],[12,10,30],[12,20,20],[3,5,10],[9,5,10],[12,10,20],[6,20,10],[9,20,10]];
+ *  老師按「重設」會刪掉該隊、重新加入是新的 id，數字就會重抽。[V, R1, R2] → 串聯電流 I＝V÷(R1+R2)、L1 電壓＝I×R1，都挑成整齊的數字 */
+const CIRCUIT_SETS = (()=>{ const out=[], Rs=[5,10,15,20,30];   // 電流到 0.01 A、L1 電壓到 0.1 V 整除，電流 ≥ 0.1 A、並聯總電流 ≤ 3 A（共 59 組）
+  for(const V of [3,6,9,12]) for(const R1 of Rs) for(const R2 of Rs){
+    const I100=V*100/(R1+R2), V10=V*10*R1/(R1+R2);
+    if(Math.abs(I100-Math.round(I100))<1e-9&&Math.abs(V10-Math.round(V10))<1e-9&&I100>=10&&V*(1/R1+1/R2)<=3+1e-9) out.push([V,R1,R2]); }
+  return out; })();
 let CP = {V:6, R1:10, R2:10, I:0.3, V1:3};
 function setCircuitParams(teamId){
   let h=0; for(const ch of String(teamId)) h=(h*31+ch.charCodeAt(0))>>>0;
