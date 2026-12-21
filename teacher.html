@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>教師端｜城市大停電</title>
+<title>教師端｜府城科學趣</title>
 <style>
 :root{--bg:#0d1420;--card:#16202f;--line:#2a3a52;--txt:#e8eef7;--mute:#8fa3bf;--acc:#ffc83d;--ok:#4cd98a;--bad:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
@@ -31,7 +31,7 @@ small{color:var(--mute)}details{margin-top:6px}
 </style>
 </head>
 <body><div class="wrap">
-<div class="row" style="justify-content:space-between"><h1>⚡ 城市大停電・教師端</h1><small id="me"></small></div>
+<div class="row" style="justify-content:space-between"><h1>🗺️ 府城科學趣・教師端</h1><small id="me"></small></div>
 <div id="app"><div class="card"><small>載入中…</small></div></div>
 </div>
 
@@ -39,8 +39,9 @@ small{color:var(--mute)}details{margin-top:6px}
 <script src="config.js"></script>
 <script src="api.js"></script>
 <script src="qrcode.js"></script>
+<script src="map.js"></script>
 <script>
-/* 城市大停電・教師端（v0.2）：場次存在 Supabase（escape_sessions），題目來源＝自然科闖關系統題庫 */
+/* 府城科學趣（原城市大停電）・教師端（v0.3：地圖模式投影）：場次存在 Supabase（escape_sessions），題目來源＝自然科闖關系統題庫 */
 const { call, esc } = window.EscApi;
 const $=id=>document.getElementById(id);
 const fmt=s=>s==null?'—':`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
@@ -164,7 +165,7 @@ function showQR(link, code){
   const q=qrcode(0,'M'); q.addData(link); q.make();
   const ov=document.createElement('div');
   ov.style.cssText='position:fixed;inset:0;z-index:99;background:#fff;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;cursor:pointer;text-align:center;padding:2vh';
-  ov.innerHTML=`<div style="font-size:4vh;font-weight:700">⚡ 城市大停電：用平板相機掃描加入</div>
+  ov.innerHTML=`<div style="font-size:4vh;font-weight:700">🗺️ 府城科學趣：用平板相機掃描加入</div>
     <div style="width:min(70vh,85vw)">${q.createSvgTag({cellSize:8,margin:2,scalable:true})}</div>
     <div style="font-size:3vh">場次代碼 <b style="font-size:6vh;letter-spacing:.15em">${esc(code)}</b></div>
     <div style="font-size:2vh;color:#666">掃不到也可以打開 ${esc(link.replace(/\?.*/,''))} 輸入代碼　｜　點一下畫面關閉</div>`;
@@ -182,12 +183,13 @@ function progressView(s){
     <div class="grid"><div><small>場次代碼</small><div class="code">${esc(s.code)}</div></div>
       <div><small>本場主密碼（實體鎖）</small><div class="code">${esc(master)}</div></div></div>
     <div class="link" id="link">${esc(link)}</div>
-    <div class="row" style="margin-top:8px"><button class="sm" id="qr">📱 顯示 QR Code（投影給學生掃）</button><button class="sec sm" id="copy">複製學生連結</button><button class="sec sm" id="refresh">立即更新</button><small id="upd"></small></div></div>
+    <div class="row" style="margin-top:8px"><button class="sm" id="qr">📱 顯示 QR Code（投影給學生掃）</button><button class="sm" id="mapMode">🗺️ 地圖模式（投影）</button><button class="sec sm" id="copy">複製學生連結</button><button class="sec sm" id="refresh">立即更新</button><small id="upd"></small></div></div>
   <div class="card"><h2>各組進度</h2><div class="scroll"><table><thead><tr><th>組別</th><th>目前關卡</th><th>已過關</th><th>得分</th><th>剩餘</th><th>錯誤／作答</th><th>提示</th><th>狀態</th><th></th></tr></thead><tbody id="tb"></tbody></table></div></div>
   <div class="card"><h2>錯題分析（依錯誤率排序）</h2><div id="qs"><small>尚無資料</small></div></div>`;
   $('back').onclick=listView; $('edit').onclick=()=>{clearInterval(poll); editView(s);};
   $('copy').onclick=()=>navigator.clipboard.writeText(link).then(()=>alert('已複製'));
   $('qr').onclick=()=>showQR(link, s.code);
+  $('mapMode').onclick=openMap;
   $('refresh').onclick=load;
   $('toggle').onclick=async()=>{ const status=s.status==='open'?'closed':'open';
     if(status==='closed'&&!confirm('結束後學生就不能再加入（已在玩的組別可以繼續到時間結束）。確定結束？')) return;
@@ -195,10 +197,33 @@ function progressView(s){
   load(); poll=setInterval(load,5000);
 }
 
+/* ========== 地圖模式：全班角色在台南地圖上（每 5 秒跟著進度更新，換站時沿路線走過去） ========== */
+let mapOv=null, lastLi={};
+function openMap(){
+  mapOv=document.createElement('div');
+  mapOv.style.cssText='position:fixed;inset:0;z-index:98;background:#0d1420;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1vh 1vw';
+  mapOv.innerHTML=`<div style="width:min(100%,calc(96vh * 400 / 340))"><div id="mapBox"><div style="color:#8fa3bf;text-align:center">載入中…</div></div></div>
+    <div style="position:fixed;top:10px;right:12px"><button class="sec sm" id="mapClose">✕ 關閉地圖</button></div>
+    <div id="mapInfo" style="position:fixed;left:12px;top:10px;color:#8fa3bf;font-size:14px"></div>`;
+  document.body.appendChild(mapOv);
+  mapOv.querySelector('#mapClose').onclick=()=>{ mapOv.remove(); mapOv=null; };
+  lastLi={}; load();
+}
+function drawMap(d){
+  const box=mapOv&&mapOv.querySelector('#mapBox'); if(!box) return;
+  const teams=d.teams.filter(t=>t.avatar);
+  box.innerHTML=FuMap.svg({levels:d.levels.map(l=>l||{id:''}), teams, labels:true});
+  teams.forEach(t=>{ const prev=lastLi[t.id];
+    if(prev!=null&&prev!==t.li){ FuMap.placeAt(box,t.id,d.levels,prev); FuMap.walk(box,t.id,d.levels,prev,t.li,1400); } lastLi[t.id]=t.li; });
+  const wait=d.teams.length-teams.length;
+  mapOv.querySelector('#mapInfo').textContent=`${d.teams.length} 隊・完成 ${d.teams.filter(t=>t.status==='finish').length} 隊${wait?`・${wait} 隊還在選角色`:''}`;
+}
+
 async function load(){
   if(!current) return;
   try{
     const d=await call('progress',{id:current.id});
+    if(mapOv) drawMap(d);
     const st={finish:'完成',timeout:'時間到',playing:'進行中'};
     const total=d.levels.length;
     $('tb').innerHTML=d.teams.sort((a,b)=>(b.status==='finish')-(a.status==='finish')||b.score-a.score).map(g=>`<tr>
