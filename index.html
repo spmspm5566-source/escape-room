@@ -21,7 +21,8 @@ button:disabled{opacity:.45}
 .opt.sel{border-color:var(--acc);background:#2b3a22}.opt.gone{opacity:.3;text-decoration:line-through}
 .opt img{display:block;max-width:100%;margin-top:6px;border-radius:6px;background:#fff}
 .stem{white-space:pre-wrap}.stem u,.opt u,.msg u{text-underline-offset:4px}
-.qimg{display:block;max-width:100%;margin:8px 0;border-radius:8px;background:#fff;cursor:zoom-in}.msg img{cursor:zoom-in}
+.qimg{display:block;max-width:100%;margin:8px 0;border-radius:8px;background:#fff;cursor:zoom-in}
+.qimg,.opt img,.msg img{box-sizing:border-box;padding:8px}   /* 白邊：圖的邊線貼著圖片邊緣時，圓角不會把線切掉 */.msg img{cursor:zoom-in}
 #zoom{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;padding:12px;cursor:zoom-out}
 #zoom.on{display:flex}#zoom img{width:100%;max-width:960px;max-height:92vh;object-fit:contain;background:#fff;border-radius:10px}
 input[type=text],input[type=number],textarea,select{font:inherit;width:100%;padding:11px;border-radius:10px;border:1px solid var(--line);background:#0f1827;color:var(--txt)}
@@ -179,6 +180,10 @@ const CIRCUIT_TASKS = {
     } }
 };
 
+/** 題庫裡很多舊圖只有一兩百 px：載入後放大成 2 倍（最多到版面寬），平板上比較看得清楚 */
+document.addEventListener('load', e=>{ const im=e.target;
+  if(im.tagName==='IMG'&&im.closest('.card')&&im.naturalWidth&&im.naturalWidth<360) im.style.width=(im.naturalWidth*2+16)+'px'; }, true);
+
 /* ========== 狀態（伺服器為準；平板只記隊伍 id 和畫面小狀態） ========== */
 const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}, del(k){try{localStorage.removeItem(k)}catch(e){}}};
 let G=null;          // { session, team, levels, now }
@@ -309,8 +314,8 @@ async function renderQuiz(L){
   let Q;
   try{ Q=await call('question',{teamId:G.team.id}); }catch(e){ return errBox(e, route); }
   let sel=-1;
-  const img=u=>`<img class="qimg" src="${esc(u)}" alt="題目圖片">`;
-  h(`<div class="card"><span class="tag">${esc(L.title)}${Q.tag?'・'+esc(Q.tag):''}</span>${prog(Q.total,Q.qi)}
+  const img=u=>`<img class="qimg" src="${esc(u)}" alt="題目圖片">`;   // 小圖放大見下方 load 監聽
+  h(`<div class="card"><span class="tag">${esc(L.title)}</span>${prog(Q.total,Q.qi)}
     <h2>第 ${Q.qi+1} 題</h2><p class="stem">${rich(Q.stem)}</p>${Q.stemImages.map(img).join('')}
     ${Q.input?`<div class="row"><input id="val" type="text" inputmode="decimal" autocomplete="off" placeholder="輸入數值"><span style="flex:0 0 auto">${esc(Q.input.unit)}</span></div>`
       :Q.options.map((o,i)=>`<button class="opt" data-i="${i}">(${'ABCD'[i]}) ${rich(o.text)}${o.images.map(u=>`<img src="${esc(u)}" alt="">`).join('')}</button>`).join('')}
