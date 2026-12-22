@@ -227,7 +227,7 @@ function setState(d){ G=d; offset=d.now-Date.now(); $('who').textContent=`${d.te
 function mapHtml(li){ const t=G.team;
   return `<div class="mapbox">${FuMap.svg({levels:G.levels, done:Math.min(t.li,G.levels.length), teams:[{id:t.id, avatar:t.avatar, name:t.name, li, qi:t.qi, status:t.status}]})}</div>`; }
 /** 第 li 關所在的地點 */
-const locAt=li=>FuMap.LOCS[FuMap.locOf(G.levels[li]&&G.levels[li].id)];
+const locAt=li=>FuMap.LOCS[FuMap.locOf(G.levels[li])];
 /** 這一站的小關卡：第幾個／共幾個（連續同地點的關卡） */
 function stationPart(li){ const st=FuMap.stations(G.levels), x=st[FuMap.stationOf(st,li)]; return {k:FuMap.stationOf(st,li)+1, n:st.length, i:li-x.from+1, m:x.to-x.from+1}; }
 $('mapBtn').onclick=()=>{ if(!G) return; $('mapovBox').innerHTML=mapHtml(G.team.li); $('mapov').classList.add('on'); };
@@ -313,7 +313,7 @@ function route(){
     const li=G.team.li, loc=locAt(li), sp=stationPart(li);
     h(`<div class="card"><div class="where"><span style="font-size:30px">${loc.icon}</span><div><small>第 ${sp.k} 站／共 ${sp.n} 站・${esc(loc.area)}</small><br><b>${esc(loc.name)}</b></div></div>
       ${mapHtml(li)}
-      <span class="tag">${sp.m>1?`這一站的第 ${sp.i}／${sp.m} 關`:'關卡'}</span><h2>${esc(L.title)}</h2><div class="npc">${esc(L.npc)}</div>
+      <span class="tag">${L.king?'👑 本站最後一關，答對才能前往下一站':sp.m>1?`這一站的第 ${sp.i}／${sp.m} 關`:'關卡'}</span><h2>${esc(L.title)}</h2><div class="npc">${esc(L.npc)}</div>
       <button id="n" style="width:100%">進入關卡</button></div>`);
     $('n').onclick=()=>{store.set(seen,1); route();};
     const box=document.querySelector('.mapbox');
@@ -324,6 +324,9 @@ function route(){
   L.type==='quiz'?renderQuiz(L):L.type==='physical'?renderPhysical(L):L.type==='optics'?renderOptics(L):renderCircuit(L);
 }
 function levelClear(L, frag){
+  if(L.king){ h(`<div class="card center"><h2>👑 ${esc(L.title.replace('關卡王：',''))}站完成！</h2><div style="font-size:56px">🏅</div>
+    <p>科學護照蓋好章了，${G.team.status==='finish'?'巡禮全部完成！':'準備出發到下一站。'}</p><button id="n" style="width:100%">${G.team.status==='finish'?'看結果':'前往下一站'}</button></div>`);
+    $('n').onclick=route; return; }
   h(`<div class="card"><h2>🔓 關卡完成：${esc(L.title)}</h2><p>取得密碼碎片：</p><div class="frag">${esc(frag)}</div>
     <p><small>記下這組數字，最後要用它打開實體密碼鎖！</small></p><button id="n" style="width:100%">${G.team.status==='finish'?'看結果':'下一關'}</button></div>`);
   $('n').onclick=route;
@@ -343,10 +346,10 @@ function after(L, r, next){
   if(!r.correct) return;
   G.team.score=r.score; G.team.li=r.li; G.team.qi=r.qi; G.team.status=r.status;
   if(r.status!=='playing'&&!G.team.endedAt) G.team.endedAt=Date.now()+offset;
-  if(r.cleared){ G.team.frags.push(r.cleared.fragment); L.fragment=r.cleared.fragment; }
+  if(r.cleared){ if(r.cleared.fragment) G.team.frags.push(r.cleared.fragment); L.fragment=r.cleared.fragment; }
   $('who').textContent=`${G.team.name}｜得分 ${G.team.score}`;
   const btn=$('sub'); btn.disabled=false;
-  btn.textContent=r.cleared?'領取碎片':(L.type==='circuit'||L.type==='optics')?'下一個任務':'下一題'; btn.onclick=()=>r.cleared?levelClear(L,r.cleared.fragment):next();
+  btn.textContent=r.cleared?(L.king?'完成這一站':'領取碎片'):(L.type==='circuit'||L.type==='optics')?'下一個任務':'下一題'; btn.onclick=()=>r.cleared?levelClear(L,r.cleared.fragment):next();
 }
 /** 隊友已經答過（兩台平板）：重新讀狀態 */
 async function resync(e){

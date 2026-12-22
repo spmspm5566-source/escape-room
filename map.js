@@ -28,7 +28,8 @@
     'matter-quiz': 'saltfield', 'electrolyte-physical': 'saltmount', 'heat-quiz': 'hotspring', 'sky-quiz': 'observatory',
     'rgb-physical': 'lighthouse', 'light-optics': 'lighthouse', 'custom-physical': 'chimei',
   };
-  const locOf = id => LEVEL_LOC[id] || 'chimei';
+  /** 關卡的地點：伺服器有給 loc 就用（關卡王也有），舊資料再查對照表。可以傳關卡物件或 id */
+  const locOf = L => (L && typeof L === 'object' ? L.loc || LEVEL_LOC[L.id] : LEVEL_LOC[L]) || 'chimei';
 
   /** 台南市簡化輪廓（順時針，從北門海邊開始） */
   const OUTLINE = [
@@ -53,7 +54,7 @@
   function stations(levels) {
     const out = [];
     (levels || []).forEach((L, i) => {
-      const loc = locOf(L && L.id), last = out[out.length - 1];
+      const loc = locOf(L), last = out[out.length - 1];
       if (last && last.loc === loc) last.to = i; else out.push({ loc, from: i, to: i });
     });
     return out;

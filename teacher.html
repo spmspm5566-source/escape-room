@@ -126,6 +126,7 @@ function editView(s){
       <div><label>冷卻秒（0=關）</label><input id="cooldown" type="number" value="${st.cooldown}"></div>
       <div><label>數值題改輸入</label><select id="input"><option value="0">否（選擇題）</option><option value="1" ${st.input?'selected':''}>是</option></select></div>
       <div><label>需寫理由</label><select id="reason"><option value="0">否</option><option value="1" ${st.reason?'selected':''}>是</option></select></div>
+      <div><label>每站加關卡王（在地情境題）</label><select id="king"><option value="1">是</option><option value="0" ${st.king===false?'selected':''}>否</option></select></div>
     </div>
     <h3>關卡（勾選要用的，用 ↑↓ 排順序；第一章建議放最前面）</h3><div id="lvs">${lvHtml}</div>
     <div class="row" style="margin-top:10px"><button id="save">儲存</button><button class="sec" id="back">返回</button>
@@ -152,7 +153,7 @@ function editView(s){
       if(el.querySelector('.n')){ o.n=+el.querySelector('.n').value; o.units=[...el.querySelectorAll('.unit:checked')].map(x=>x.value); o.stages=[...el.querySelectorAll('.stage:checked')].map(x=>x.value); }
       return o; });
     const session={ id:s?.id, code:$('code').value.trim(), title:$('title').value, cls:$('cls').value, levels,
-      settings:{ minutes:+$('minutes').value, penalty:+$('penalty').value, cooldown:+$('cooldown').value, input:$('input').value==='1', reason:$('reason').value==='1' } };
+      settings:{ minutes:+$('minutes').value, penalty:+$('penalty').value, cooldown:+$('cooldown').value, input:$('input').value==='1', reason:$('reason').value==='1', king:$('king').value==='1' } };
     if(/-$/.test(session.code)){ $('msg').className='msg bad'; $('msg').textContent='場次代碼最後是「-」，請在後面補上班級或編號（例如 '+session.code+'901），學生才不會打錯。'; return; }
     $('save').disabled=true;
     try{ const id=await call('saveSession',{session}); SESSIONS=await call('listSessions'); progressView(SESSIONS.find(x=>x.id===id)); }
