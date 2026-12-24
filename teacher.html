@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>教師端｜府城科學巡禮</title>
+<title>教師端｜環球科學巡禮</title>
 <style>
 :root{--bg:#0d1420;--card:#16202f;--line:#2a3a52;--txt:#e8eef7;--mute:#8fa3bf;--acc:#ffc83d;--ok:#4cd98a;--bad:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
@@ -31,7 +31,7 @@ small{color:var(--mute)}details{margin-top:6px}
 </style>
 </head>
 <body><div class="wrap">
-<div class="row" style="justify-content:space-between"><h1>🗺️ 府城科學巡禮・教師端</h1><small id="me"></small></div>
+<div class="row" style="justify-content:space-between"><h1>🗺️ 環球科學巡禮・教師端</h1><small id="me"></small></div>
 <div id="app"><div class="card"><small>載入中…</small></div></div>
 </div>
 
@@ -41,7 +41,7 @@ small{color:var(--mute)}details{margin-top:6px}
 <script src="qrcode.js"></script>
 <script src="map.js"></script>
 <script>
-/* 府城科學巡禮（原城市大停電）・教師端（v0.3：地圖模式投影）：場次存在 Supabase（escape_sessions），題目來源＝自然科闖關系統題庫 */
+/* 環球科學巡禮（原城市大停電）・教師端（v0.3：地圖模式投影）：場次存在 Supabase（escape_sessions），題目來源＝自然科闖關系統題庫 */
 const { call, esc } = window.EscApi;
 const $=id=>document.getElementById(id);
 const fmt=s=>s==null?'—':`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
@@ -167,7 +167,7 @@ function showQR(link, code){
   const q=qrcode(0,'M'); q.addData(link); q.make();
   const ov=document.createElement('div');
   ov.style.cssText='position:fixed;inset:0;z-index:99;background:#fff;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;cursor:pointer;text-align:center;padding:2vh';
-  ov.innerHTML=`<div style="font-size:4vh;font-weight:700">🗺️ 府城科學巡禮：用平板相機掃描加入</div>
+  ov.innerHTML=`<div style="font-size:4vh;font-weight:700">🗺️ 環球科學巡禮：用平板相機掃描加入</div>
     <div style="width:min(70vh,85vw)">${q.createSvgTag({cellSize:8,margin:2,scalable:true})}</div>
     <div style="font-size:3vh">場次代碼 <b style="font-size:6vh;letter-spacing:.15em">${esc(code)}</b></div>
     <div style="font-size:2vh;color:#666">掃不到也可以打開 ${esc(link.replace(/\?.*/,''))} 輸入代碼　｜　點一下畫面關閉</div>`;

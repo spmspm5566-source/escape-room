@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>府城科學巡禮</title>
+<title>環球科學巡禮</title>
 <style>
 :root{--bg:#0d1420;--card:#16202f;--line:#2a3a52;--txt:#e8eef7;--mute:#8fa3bf;--acc:#ffc83d;--ok:#4cd98a;--bad:#ff6b6b;--blue:#5aa9ff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -41,7 +41,7 @@ svg{width:100%;height:auto;background:#0f1827;border-radius:12px;touch-action:ma
 .task{font-weight:700;color:#fff}
 small{color:var(--mute)}
 .center{text-align:center}
-/* 府城科學巡禮：選角色、地圖 */
+/* 環球科學巡禮：選角色、地圖 */
 .pick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
 .pick button{background:#1f2d42;border:2px solid transparent;padding:8px 4px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px}
 .pick button.sel{border-color:var(--acc);background:#2b3a22}.pick button small{font-weight:400;font-size:11px;line-height:1.3}
@@ -60,7 +60,7 @@ small{color:var(--mute)}
 </style>
 </head>
 <body>
-<header><span><span id="who">府城科學巡禮</span><button id="mapBtn" style="display:none">🗺️ 地圖</button></span><span id="timer"></span></header>
+<header><span><span id="who">環球科學巡禮</span><button id="mapBtn" style="display:none">🗺️ 地圖</button></span><span id="timer"></span></header>
 <div id="mapov"><div class="in"><div id="mapovBox"></div><p class="center"><small>點一下畫面關閉</small></p></div></div>
 <div id="zoom"><img alt="放大的圖片"></div>
 <div class="wrap" id="app"><div class="card center"><small>載入中…</small></div></div>
@@ -70,7 +70,7 @@ small{color:var(--mute)}
 <script src="api.js"></script>
 <script src="map.js"></script>
 <script>
-/* 府城科學巡禮（原城市大停電）・學生端（v0.3：台南地圖、角色、走路動畫）
+/* 環球科學巡禮（原城市大停電）・學生端（v0.3：台南地圖、角色、走路動畫）
    題目從自然科闖關系統的題庫抽（Edge Function `escape`），正解只在伺服器；計時、計分、進度也以伺服器為準。
    老師、學生用同一個網址，登入後依帳號分流：老師沒帶場次代碼 → 教師端 teacher.html；學生、或老師掃場次 QR → 留在這裡。
    網址參數：?s=場次代碼；?play=1＝老師從教師端按「試玩學生端」 */
@@ -229,7 +229,7 @@ document.addEventListener('click',e=>{ const z=$('zoom');
 
 function setState(d){ G=d; offset=d.now-Date.now(); $('who').textContent=`${d.team.name}｜得分 ${d.team.score}`; $('mapBtn').style.display=''; }
 
-/* ========== 府城科學巡禮：地圖、角色 ========== */
+/* ========== 環球科學巡禮：地圖、角色 ========== */
 /** 地圖（只有自己這隊的角色）；li＝角色要站的關卡位置 */
 function mapHtml(li){ const t=G.team;
   return `<div class="mapbox">${FuMap.svg({levels:G.levels, done:Math.min(t.li,G.levels.length), teams:[{id:t.id, avatar:t.avatar, name:t.name, li, qi:t.qi, status:t.status}]})}</div>`; }
@@ -281,8 +281,8 @@ async function boot(){
 
 async function renderSignIn(){
   const accts=await EscApi.mockAccounts();
-  h(`<div class="card"><h1>🗺️ 府城科學巡禮</h1>
-    <div class="npc">歡迎來到台南！你們是科學巡禮小隊，要走遍府城各地，用理化知識解開每一站的在地謎題。</div>
+  h(`<div class="card"><h1>🗺️ 環球科學巡禮</h1>
+    <div class="npc">歡迎來到台南！你們是科學巡禮小隊，要走遍台南各地，用理化知識解開每一站的在地謎題。</div>
     ${EscApi.MOCK?`<p><small>本機假資料模式：選一個帳號</small></p>${accts.map(a=>`<button class="opt" data-e="${esc(a.email)}">${esc(a.label)}</button>`).join('')}`
       :`<p><small>用學校的 Google 帳號登入（學生第一次使用要先在自然科闖關系統綁定座號）。老師也從這裡登入。</small></p><button id="g" style="width:100%">用 Google 帳號登入</button>`}</div>`);
   if(EscApi.MOCK) document.querySelectorAll('[data-e]').forEach(b=>b.onclick=async()=>{await EscApi.signIn(b.dataset.e); boot();});
@@ -291,8 +291,8 @@ async function renderSignIn(){
 
 function renderJoin(me){
   const st=me.me.student;
-  h(`<div class="card"><h1>🗺️ 府城科學巡禮</h1>
-    <div class="npc">歡迎來到台南！你們是科學巡禮小隊，要走遍府城各地，用理化知識解開每一站的在地謎題。</div>
+  h(`<div class="card"><h1>🗺️ 環球科學巡禮</h1>
+    <div class="npc">歡迎來到台南！你們是科學巡禮小隊，要走遍台南各地，用理化知識解開每一站的在地謎題。</div>
     <p><small>${st?`${esc(st.cls)} 班 ${esc(st.seat)} 號 ${esc(st.name)}`:me.me.isTeacher?'老師試玩':''}　${me.me.isTeacher?'<a href="teacher.html" style="color:var(--acc)">回教師端</a>　':''}<button class="link" id="out">登出</button></small></p>
     <label>場次代碼</label><input id="code" type="text" value="${esc(CODE)}" placeholder="老師給的代碼，例如 1219-901">
     <div class="row" style="margin-top:10px"><label><input type="radio" name="m" value="group" checked> 小組</label><label><input type="radio" name="m" value="solo"> 個人</label></div>
