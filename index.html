@@ -70,7 +70,7 @@ small{color:var(--mute)}
 <script src="api.js"></script>
 <script src="map.js"></script>
 <script>
-/* 環球科學巡禮（原城市大停電）・學生端（v0.3：台南地圖、角色、走路動畫）
+/* 環球科學巡禮（原城市大停電）・學生端（v0.4：台南篇、世界篇地圖、角色、走路與飛機動畫）
    題目從自然科闖關系統的題庫抽（Edge Function `escape`），正解只在伺服器；計時、計分、進度也以伺服器為準。
    老師、學生用同一個網址，登入後依帳號分流：老師沒帶場次代碼 → 教師端 teacher.html；學生、或老師掃場次 QR → 留在這裡。
    網址參數：?s=場次代碼；?play=1＝老師從教師端按「試玩學生端」 */
@@ -244,8 +244,10 @@ $('mapov').onclick=()=>$('mapov').classList.remove('on');
 function renderPick(){
   let sel=G.team.avatar||'';
   const col=FuMap.colorOf(G.team.id);
-  h(`<div class="card"><h2>選一個你們的角色</h2>
-    <p><small>角色會代表你們這隊在台南地圖上移動，老師投影時全班都看得到。腳下的<b style="color:${col}">顏色</b>是你們隊的代表色（同一個角色可以重複選）。</small></p>
+  const world=FuMap.tourOf(G.levels)==='world';
+  h(`<div class="card"><div class="npc">${world?'【世界篇】台南的科學巡禮小隊要搭飛機出國了！到世界各地解開科學謎題，每完成一站就在護照蓋章。':'【台南篇】歡迎來到台南！走遍台南各地，解開每一站的在地謎題，每完成一站就在護照蓋章。'}</div>
+    <h2>選一個你們的角色</h2>
+    <p><small>角色會代表你們這隊在${world?'世界':'台南'}地圖上移動，老師投影時全班都看得到。腳下的<b style="color:${col}">顏色</b>是你們隊的代表色（同一個角色可以重複選）。</small></p>
     <div class="pick">${Object.entries(FuMap.AVATARS).map(([k,a])=>`<button data-a="${k}" class="${k===sel?'sel':''}">${FuMap.avatarIcon(k,col,64)}${esc(a.name)}<small>${esc(a.desc)}</small></button>`).join('')}</div>
     <button id="ok" style="width:100%;margin-top:12px" ${sel?'':'disabled'}>就是它，出發！</button><div class="msg" id="msg"></div></div>`);
   document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{ sel=b.dataset.a; document.querySelectorAll('[data-a]').forEach(x=>x.classList.toggle('sel',x===b)); $('ok').disabled=false; });
@@ -282,7 +284,7 @@ async function boot(){
 async function renderSignIn(){
   const accts=await EscApi.mockAccounts();
   h(`<div class="card"><h1>🗺️ 環球科學巡禮</h1>
-    <div class="npc">歡迎來到台南！你們是科學巡禮小隊，要走遍台南各地，用理化知識解開每一站的在地謎題。</div>
+    <div class="npc">歡迎加入科學巡禮小隊！你們要造訪一個個科學現場，用自然科學的知識解開每一站的謎題，在科學護照蓋滿印章。</div>
     ${EscApi.MOCK?`<p><small>本機假資料模式：選一個帳號</small></p>${accts.map(a=>`<button class="opt" data-e="${esc(a.email)}">${esc(a.label)}</button>`).join('')}`
       :`<p><small>用學校的 Google 帳號登入（學生第一次使用要先在自然科闖關系統綁定座號）。老師也從這裡登入。</small></p><button id="g" style="width:100%">用 Google 帳號登入</button>`}</div>`);
   if(EscApi.MOCK) document.querySelectorAll('[data-e]').forEach(b=>b.onclick=async()=>{await EscApi.signIn(b.dataset.e); boot();});
@@ -292,7 +294,7 @@ async function renderSignIn(){
 function renderJoin(me){
   const st=me.me.student;
   h(`<div class="card"><h1>🗺️ 環球科學巡禮</h1>
-    <div class="npc">歡迎來到台南！你們是科學巡禮小隊，要走遍台南各地，用理化知識解開每一站的在地謎題。</div>
+    <div class="npc">歡迎加入科學巡禮小隊！你們要造訪一個個科學現場，用自然科學的知識解開每一站的謎題，在科學護照蓋滿印章。</div>
     <p><small>${st?`${esc(st.cls)} 班 ${esc(st.seat)} 號 ${esc(st.name)}`:me.me.isTeacher?'老師試玩':''}　${me.me.isTeacher?'<a href="teacher.html" style="color:var(--acc)">回教師端</a>　':''}<button class="link" id="out">登出</button></small></p>
     <label>場次代碼</label><input id="code" type="text" value="${esc(CODE)}" placeholder="老師給的代碼，例如 1219-901">
     <div class="row" style="margin-top:10px"><label><input type="radio" name="m" value="group" checked> 小組</label><label><input type="radio" name="m" value="solo"> 個人</label></div>

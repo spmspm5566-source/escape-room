@@ -89,18 +89,22 @@ async function listView(){
 }
 
 /* ========== 新增／修改場次 ========== */
+/** 世界篇的建議路線（審稿定案；老師套用後仍可自己增減、調順序） */
+const ROUTES={ g8:{name:'八年級線：死海→巴黎→曼徹斯特', levels:['deadsea-quiz','paris-quiz','manchester-quiz']},
+  g9:{name:'九年級線：夏威夷→費城→芬迪灣→北角', levels:['maunakea-quiz','philly-quiz','fundy-quiz','nordkapp-quiz']} };
 function editView(s){
   const today=new Date(Date.now()+8*3600e3).toISOString().slice(5,10).replace('-','');
   const st=s?s.settings:CAT.defaults;
   const chosen=s?s.levels:[{id:'elec-quiz'},{id:'elec-circuit'}];
   // 關卡順序：已選的照場次順序在前，其餘照關卡庫
   const order=[...chosen.map(l=>l.id), ...CAT.levels.map(l=>l.id).filter(id=>!chosen.some(c=>c.id===id))];
+  const tour0=st.tour||'tainan';
   const unitName=Object.fromEntries(CAT.units.map(u=>[u.code,u.name]));
   const lvHtml=order.map(id=>{
     const d=CAT.levels.find(l=>l.id===id), c=chosen.find(l=>l.id===id)||{}, on=chosen.some(l=>l.id===id);
     if(!d) return '';
     const units=c.units||d.units||[], stages=c.stages||d.stages||[];
-    return `<div class="lv ${on?'':'off'}" data-lv="${d.id}">
+    return `<div class="lv ${on?'':'off'}" data-lv="${d.id}" data-tour="${d.tour||'tainan'}">
       <div class="row"><label style="color:var(--txt);font-size:15px;display:flex;gap:6px;align-items:center;flex:1"><input type="checkbox" class="on" ${on?'checked':''}>
         <b>${esc(d.title)}</b><small>${esc(d.chapter)}・${{quiz:'題目關',circuit:'接線關',optics:'光路關',physical:'實體關'}[d.type]||d.type}</small></label>
         <button class="sec sm up" type="button">↑</button><button class="sec sm down" type="button">↓</button></div>
@@ -118,6 +122,7 @@ function editView(s){
   }).join('');
   $('app').innerHTML=`<div class="card"><h2>${s?'修改場次':'新增場次'}</h2>
     <div class="grid">
+      <div><label>哪一篇（換篇會換一批關卡和地圖）</label><select id="tour">${(CAT.tours||[{id:'tainan',name:'台南篇'}]).map(t=>`<option value="${t.id}" ${t.id===tour0?'selected':''}>${esc(t.name)}</option>`).join('')}</select></div>
       <div><label>場次代碼（學生輸入）</label><input id="code" value="${esc(s?s.code:today+'-')}"></div>
       <div><label>名稱</label><input id="title" value="${esc(s?s.title:'')}" placeholder="例：電學複習"></div>
       <div><label>班級</label><select id="cls"><option value="">不限</option>${CAT.classes.map(c=>`<option ${s&&s.cls===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
@@ -126,12 +131,20 @@ function editView(s){
       <div><label>冷卻秒（0=關）</label><input id="cooldown" type="number" value="${st.cooldown}"></div>
       <div><label>數值題改輸入</label><select id="input"><option value="0">否（選擇題）</option><option value="1" ${st.input?'selected':''}>是</option></select></div>
       <div><label>需寫理由</label><select id="reason"><option value="0">否</option><option value="1" ${st.reason?'selected':''}>是</option></select></div>
-      <div><label>每站加關卡王（在地情境題）</label><select id="king"><option value="1">是</option><option value="0" ${st.king===false?'selected':''}>否</option></select></div>
+      <div><label>每站加關卡王（當地情境題）</label><select id="king"><option value="1">是</option><option value="0" ${st.king===false?'selected':''}>否</option></select></div>
     </div>
-    <h3>關卡（勾選要用的，用 ↑↓ 排順序，角色會照這個順序走）</h3><div id="lvs">${lvHtml}</div>
+    <h3>關卡（勾選要用的，用 ↑↓ 排順序，角色會照這個順序走）</h3>
+    <div id="routes" class="row" style="margin-bottom:8px"><small>快速套用路線：</small>${Object.entries(ROUTES).map(([k,r])=>`<button class="sec sm" type="button" data-route="${k}">${esc(r.name)}</button>`).join('')}<small>死海站要教過二下 6-4 浮力才適合開。</small></div>
+    <div id="lvs">${lvHtml}</div>
     <div class="row" style="margin-top:10px"><button id="save">儲存</button><button class="sec" id="back">返回</button>
       ${s?`<button class="warn" id="del" style="margin-left:auto">刪除場次</button>`:''}</div><div class="msg" id="msg"></div></div>`;
   const box=$('lvs');
+  /** 只顯示這一篇的關卡；另一篇的勾選先留著，換回來還在（存檔只存顯示中的這一篇） */
+  const showTour=()=>{ const t=$('tour').value; box.querySelectorAll('.lv').forEach(el=>{ el.style.display=el.dataset.tour===t?'':'none'; }); $('routes').style.display=t==='world'?'':'none'; };
+  $('tour').onchange=showTour; showTour();
+  $('routes').onclick=e=>{ const r=ROUTES[e.target.dataset.route]; if(!r) return;
+    box.querySelectorAll('.lv[data-tour=world] .on').forEach(x=>{ x.checked=false; });
+    [...r.levels].reverse().forEach(id=>{ const el=box.querySelector(`.lv[data-lv="${id}"]`); if(el){ el.querySelector('.on').checked=true; box.prepend(el); } }); refresh(); };
   const refresh=()=>box.querySelectorAll('.lv').forEach(el=>{
     el.classList.toggle('off',!el.querySelector('.on').checked);
     const cnt=el.querySelector('.cnt'); if(!cnt) return;
@@ -142,19 +155,20 @@ function editView(s){
   });
   box.onchange=refresh; refresh();
   box.onclick=e=>{ const el=e.target.closest('.lv'); if(!el) return;
-    if(e.target.classList.contains('up')&&el.previousElementSibling) box.insertBefore(el,el.previousElementSibling);
-    if(e.target.classList.contains('down')&&el.nextElementSibling) box.insertBefore(el.nextElementSibling,el); };
+    const near=k=>{ let x=el[k]; while(x&&x.dataset.tour!==el.dataset.tour) x=x[k]; return x; };   // 跳過另一篇（沒顯示）的關卡
+    if(e.target.classList.contains('up')&&near('previousElementSibling')) near('previousElementSibling').before(el);
+    if(e.target.classList.contains('down')&&near('nextElementSibling')) near('nextElementSibling').after(el); };
   $('back').onclick=listView;
   if(s) $('del').onclick=async()=>{ if(!confirm(`確定刪除場次「${s.code}」？各組進度和作答紀錄都會一起刪除，無法復原。`)) return;
     try{ await call('deleteSession',{id:s.id}); listView(); }catch(e){ $('msg').className='msg bad'; $('msg').textContent=e.message; } };
   $('save').onclick=async()=>{
-    const levels=[...box.querySelectorAll('.lv')].filter(el=>el.querySelector('.on').checked).map(el=>{
+    const levels=[...box.querySelectorAll('.lv')].filter(el=>el.dataset.tour===$('tour').value&&el.querySelector('.on').checked).map(el=>{
       const o={id:el.dataset.lv};
       if(el.querySelector('.pans')){ o.answer=el.querySelector('.pans').value.trim(); o.format=el.querySelector('.pfmt').value.trim(); o.steps=el.querySelector('.psteps').value.trim(); o.hint=el.querySelector('.phint').value.trim(); }
       if(el.querySelector('.n')){ o.n=+el.querySelector('.n').value; o.units=[...el.querySelectorAll('.unit:checked')].map(x=>x.value); o.stages=[...el.querySelectorAll('.stage:checked')].map(x=>x.value); }
       return o; });
     const session={ id:s?.id, code:$('code').value.trim(), title:$('title').value, cls:$('cls').value, levels,
-      settings:{ minutes:+$('minutes').value, penalty:+$('penalty').value, cooldown:+$('cooldown').value, input:$('input').value==='1', reason:$('reason').value==='1', king:$('king').value==='1' } };
+      settings:{ minutes:+$('minutes').value, penalty:+$('penalty').value, cooldown:+$('cooldown').value, input:$('input').value==='1', reason:$('reason').value==='1', king:$('king').value==='1', tour:$('tour').value } };
     if(/-$/.test(session.code)){ $('msg').className='msg bad'; $('msg').textContent='場次代碼最後是「-」，請在後面補上班級或編號（例如 '+session.code+'901），學生才不會打錯。'; return; }
     $('save').disabled=true;
     try{ const id=await call('saveSession',{session}); SESSIONS=await call('listSessions'); progressView(SESSIONS.find(x=>x.id===id)); }
@@ -198,12 +212,12 @@ function progressView(s){
   load(); poll=setInterval(load,5000);
 }
 
-/* ========== 地圖模式：全班角色在台南地圖上（每 5 秒跟著進度更新，換站時沿路線走過去） ========== */
+/* ========== 地圖模式：全班角色在地圖上（台南篇、世界篇依場次的關卡決定；每 5 秒跟著進度更新，換站時沿路線走過去） ========== */
 let mapOv=null, lastLi={};
 function openMap(){
   mapOv=document.createElement('div');
   mapOv.style.cssText='position:fixed;inset:0;z-index:98;background:#0d1420;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:1vh 1vw';
-  mapOv.innerHTML=`<div style="width:min(100%,calc(96vh * 400 / 340))"><div id="mapBox"><div style="color:#8fa3bf;text-align:center">載入中…</div></div></div>
+  mapOv.innerHTML=`<div id="mapWrap" style="width:min(100%,calc(96vh * 400 / 340))"><div id="mapBox"><div style="color:#8fa3bf;text-align:center">載入中…</div></div></div>
     <div style="position:fixed;top:10px;right:12px"><button class="sec sm" id="mapClose">✕ 關閉地圖</button></div>
     <div id="mapInfo" style="position:fixed;left:12px;top:10px;color:#8fa3bf;font-size:14px"></div>`;
   document.body.appendChild(mapOv);
@@ -212,7 +226,8 @@ function openMap(){
 }
 function drawMap(d){
   const box=mapOv&&mapOv.querySelector('#mapBox'); if(!box) return;
-  const teams=d.teams.filter(t=>t.avatar);
+  const teams=d.teams.filter(t=>t.avatar), [mw,mh]=FuMap.size(d.levels);
+  mapOv.querySelector('#mapWrap').style.width=`min(100%,calc(96vh * ${mw} / ${mh}))`;
   box.innerHTML=FuMap.svg({levels:d.levels.map(l=>l||{id:''}), teams, labels:true});
   teams.forEach(t=>{ const prev=lastLi[t.id];
     if(prev!=null&&prev!==t.li){ FuMap.placeAt(box,t.id,d.levels,prev); FuMap.walk(box,t.id,d.levels,prev,t.li,1400); } lastLi[t.id]=t.li; });
