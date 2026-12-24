@@ -67,9 +67,11 @@ small{color:var(--mute)}
 <script>
 /* 府城科學趣（原城市大停電）・學生端（v0.3：台南地圖、角色、走路動畫）
    題目從自然科闖關系統的題庫抽（Edge Function `escape`），正解只在伺服器；計時、計分、進度也以伺服器為準。
-   網址：index.html?s=場次代碼 */
+   老師、學生用同一個網址，登入後依帳號分流：老師沒帶場次代碼 → 教師端 teacher.html；學生、或老師掃場次 QR → 留在這裡。
+   網址參數：?s=場次代碼；?play=1＝老師從教師端按「試玩學生端」 */
 const { call, esc } = window.EscApi;
 const CODE = new URLSearchParams(location.search).get('s') || '';
+const TRY_PLAY = new URLSearchParams(location.search).has('play');
 /** 題目文字：先跳脫，再把 <u>人名</u> 還原成底線（和闖關系統一樣，只放行 <u>） */
 const rich = s => esc(s).replace(/&lt;u&gt;([\s\S]*?)&lt;\/u&gt;/g, '<u>$1</u>');
 
@@ -266,6 +268,7 @@ async function boot(){
   if(!email) return renderSignIn();
   let me;
   try{ me=await call('init'); }catch(e){ return errBox(e); }
+  if(me.me.isTeacher&&!CODE&&!TRY_PLAY) return location.replace('teacher.html');
   const saved=CODE&&store.get(teamKey(CODE));
   if(saved){ try{ setState(await call('state',{teamId:saved})); startTimer(); return route(); }catch(e){ store.del(teamKey(CODE)); } }
   renderJoin(me);
@@ -276,7 +279,7 @@ async function renderSignIn(){
   h(`<div class="card"><h1>🗺️ 府城科學趣</h1>
     <div class="npc">歡迎來到台南！你們是科學巡禮小隊，要走遍府城各地，用理化知識解開每一站的在地謎題。</div>
     ${EscApi.MOCK?`<p><small>本機假資料模式：選一個帳號</small></p>${accts.map(a=>`<button class="opt" data-e="${esc(a.email)}">${esc(a.label)}</button>`).join('')}`
-      :`<p><small>用學校的 Google 帳號登入（第一次使用要先在自然科闖關系統綁定座號）。</small></p><button id="g" style="width:100%">用 Google 帳號登入</button>`}</div>`);
+      :`<p><small>用學校的 Google 帳號登入（學生第一次使用要先在自然科闖關系統綁定座號）。老師也從這裡登入。</small></p><button id="g" style="width:100%">用 Google 帳號登入</button>`}</div>`);
   if(EscApi.MOCK) document.querySelectorAll('[data-e]').forEach(b=>b.onclick=async()=>{await EscApi.signIn(b.dataset.e); boot();});
   else $('g').onclick=()=>EscApi.signIn().catch(e=>errBox(e));
 }
@@ -285,12 +288,12 @@ function renderJoin(me){
   const st=me.me.student;
   h(`<div class="card"><h1>🗺️ 府城科學趣</h1>
     <div class="npc">歡迎來到台南！你們是科學巡禮小隊，要走遍府城各地，用理化知識解開每一站的在地謎題。</div>
-    <p><small>${st?`${esc(st.cls)} 班 ${esc(st.seat)} 號 ${esc(st.name)}`:me.me.isTeacher?'老師試玩':''}　<button class="link" id="out">登出</button></small></p>
+    <p><small>${st?`${esc(st.cls)} 班 ${esc(st.seat)} 號 ${esc(st.name)}`:me.me.isTeacher?'老師試玩':''}　${me.me.isTeacher?'<a href="teacher.html" style="color:var(--acc)">回教師端</a>　':''}<button class="link" id="out">登出</button></small></p>
     <label>場次代碼</label><input id="code" type="text" value="${esc(CODE)}" placeholder="老師給的代碼，例如 1219-901">
     <div class="row" style="margin-top:10px"><label><input type="radio" name="m" value="group" checked> 小組</label><label><input type="radio" name="m" value="solo"> 個人</label></div>
     <div id="teamBox"><label>組別名稱</label><input id="team" type="text" placeholder="例：第3組（同組的人要填一樣）"></div>
     <button id="go" style="width:100%;margin-top:12px">開始任務</button><div class="msg" id="msg"></div></div>`);
-  $('out').onclick=async()=>{await EscApi.signOut(); location.reload();};
+  $('out').onclick=async()=>{await EscApi.signOut(); TRY_PLAY?location.replace('./'):location.reload();};
   document.querySelectorAll('input[name=m]').forEach(r=>r.onchange=()=>{ $('teamBox').style.display=r.value==='solo'&&r.checked?'none':''; });
   $('go').onclick=async()=>{
     const code=$('code').value.trim(), mode=document.querySelector('input[name=m]:checked').value;

@@ -63,9 +63,10 @@ async function boot(){
   }
   try{
     const me=await call('init');
-    if(!me.me.isTeacher) throw new Error('這個帳號（'+email+'）不是老師帳號');
-    $('me').innerHTML=`${esc(me.me.teacherName||email)}　<button class="sec sm" id="out">登出</button>`;
-    $('out').onclick=async()=>{await EscApi.signOut(); location.reload();};
+    if(!me.me.isTeacher) return location.replace('./');   // 學生帳號：回到共用入口（學生端）
+    $('me').innerHTML=`${esc(me.me.teacherName||email)}　<button class="sec sm" id="play">試玩學生端</button>　<button class="sec sm" id="out">登出</button>`;
+    $('play').onclick=()=>{location.href='./?play=1';};
+    $('out').onclick=async()=>{await EscApi.signOut(); location.replace('./');};
     CAT=await call('catalog');
     await listView();
   }catch(e){ fail(e); }
