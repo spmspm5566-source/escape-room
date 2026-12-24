@@ -105,7 +105,7 @@ function editView(s){
         <button class="sec sm up" type="button">↑</button><button class="sec sm down" type="button">↓</button></div>
       <div class="grid" style="margin-top:6px"><div><label>密碼碎片</label><input class="frag" value="${esc(c.fragment??d.fragment)}"></div>
         ${d.type==='quiz'?`<div><label>每隊題數</label><input class="n" type="number" min="1" max="20" value="${esc(c.n??d.n)}"></div>`:''}</div>
-      ${d.type==='quiz'?`<h3>題庫單元 <small class="cnt"></small></h3><div class="chips">${CAT.units.map(u=>`<label><input type="checkbox" class="unit" value="${esc(u.code)}" ${units.includes(u.code)?'checked':''}>${esc(u.name)}</label>`).join('')}</div>
+      ${d.type==='quiz'?`${d.concepts?`<h3>題目範圍 <small class="cnt"></small></h3><small>只抽「${esc(d.scope||d.title)}」的題目（單元固定）</small>`:`<h3>題庫單元 <small class="cnt"></small></h3><div class="chips">${CAT.units.map(u=>`<label><input type="checkbox" class="unit" value="${esc(u.code)}" ${units.includes(u.code)?'checked':''}>${esc(u.name)}</label>`).join('')}</div>`}
         <h3>關卡（能力層級）</h3><div class="chips">${STAGES.map(x=>`<label><input type="checkbox" class="stage" value="${x}" ${stages.includes(x)?'checked':''}>${x} ${STAGE_NAMES[x]}</label>`).join('')}</div>`
         :d.type==='physical'?`<div class="grid" style="margin-top:6px">
             <div><label>這次道具的密碼（必填，學生看不到）</label><input class="pans" value="${esc(c.answer??'')}" placeholder="例：${esc(d.id==='magnet-physical'?'SENW':'135')}"></div>
@@ -136,7 +136,8 @@ function editView(s){
     el.classList.toggle('off',!el.querySelector('.on').checked);
     const cnt=el.querySelector('.cnt'); if(!cnt) return;
     const us=[...el.querySelectorAll('.unit:checked')].map(x=>x.value), ss=[...el.querySelectorAll('.stage:checked')].map(x=>x.value);
-    const n=CAT.units.filter(u=>us.includes(u.code)).reduce((t,u)=>t+ss.reduce((k,x)=>k+(u.counts[x]||0),0),0);
+    const d=CAT.levels.find(l=>l.id===el.dataset.lv);
+    const n=d.counts?ss.reduce((k,x)=>k+(d.counts[x]||0),0):CAT.units.filter(u=>us.includes(u.code)).reduce((t,u)=>t+ss.reduce((k,x)=>k+(u.counts[x]||0),0),0);
     cnt.textContent=`（可用 ${n} 題）`;
   });
   box.onchange=refresh; refresh();

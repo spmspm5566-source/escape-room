@@ -18,7 +18,7 @@
     hotspring:   { name: '關子嶺溫泉', area: '白河', at: P(120.505, 23.335), icon: '♨️' },
     chimei:      { name: '奇美博物館', area: '仁德', at: P(120.232, 22.93), icon: '🏛️' },
     heidi:       { name: '黑面琵鷺保護區', area: '七股', at: P(120.07, 23.045), icon: '🦢', soon: '生態系' },
-    anping:      { name: '安平港', area: '安平', at: P(120.152, 22.99), icon: '⚓', soon: '浮力、潮汐' },
+    anping:      { name: '安平港', area: '安平', at: P(120.152, 22.99), icon: '⚓' },
     zuozhen:     { name: '左鎮化石園區', area: '左鎮', at: P(120.41, 23.058), icon: '🦴', soon: '化石' },
     hill308:     { name: '308 高地', area: '左鎮', at: P(120.475, 22.99), icon: '🪨', soon: '岩石與礦物' },
   };
@@ -26,7 +26,7 @@
   const LEVEL_LOC = {
     'static-quiz': 'sciencepark', 'elec-quiz': 'sciencepark', 'elec-circuit': 'solar', 'magnet-physical': 'reservoir',
     'matter-quiz': 'saltfield', 'electrolyte-physical': 'saltmount', 'heat-quiz': 'hotspring', 'sky-quiz': 'observatory',
-    'rgb-physical': 'lighthouse', 'light-optics': 'lighthouse', 'custom-physical': 'chimei',
+    'rgb-physical': 'lighthouse', 'light-optics': 'lighthouse', 'custom-physical': 'chimei', 'tide-quiz': 'anping',
   };
   /** 關卡的地點：伺服器有給 loc 就用（關卡王也有），舊資料再查對照表。可以傳關卡物件或 id */
   const locOf = L => (L && typeof L === 'object' ? L.loc || LEVEL_LOC[L.id] : LEVEL_LOC[L]) || 'chimei';
