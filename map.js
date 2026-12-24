@@ -26,7 +26,7 @@
   const LEVEL_LOC = {
     'static-quiz': 'sciencepark', 'elec-quiz': 'sciencepark', 'elec-circuit': 'solar', 'magnet-physical': 'reservoir',
     'matter-quiz': 'saltfield', 'electrolyte-physical': 'saltmount', 'heat-quiz': 'hotspring', 'sky-quiz': 'observatory',
-    'rgb-physical': 'lighthouse', 'light-optics': 'lighthouse', 'custom-physical': 'chimei', 'tide-quiz': 'anping',
+    'rgb-physical': 'lighthouse', 'light-optics': 'lighthouse', 'custom-physical': 'chimei', 'tide-quiz': 'anping', 'buoyancy-quiz': 'anping',
   };
   /** 關卡的地點：伺服器有給 loc 就用（關卡王也有），舊資料再查對照表。可以傳關卡物件或 id */
   const locOf = L => (L && typeof L === 'object' ? L.loc || LEVEL_LOC[L.id] : LEVEL_LOC[L]) || 'chimei';
