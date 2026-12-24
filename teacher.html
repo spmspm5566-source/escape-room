@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>教師端｜府城科學趣</title>
+<title>教師端｜府城科學巡禮</title>
 <style>
 :root{--bg:#0d1420;--card:#16202f;--line:#2a3a52;--txt:#e8eef7;--mute:#8fa3bf;--acc:#ffc83d;--ok:#4cd98a;--bad:#ff6b6b}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
@@ -31,7 +31,7 @@ small{color:var(--mute)}details{margin-top:6px}
 </style>
 </head>
 <body><div class="wrap">
-<div class="row" style="justify-content:space-between"><h1>🗺️ 府城科學趣・教師端</h1><small id="me"></small></div>
+<div class="row" style="justify-content:space-between"><h1>🗺️ 府城科學巡禮・教師端</h1><small id="me"></small></div>
 <div id="app"><div class="card"><small>載入中…</small></div></div>
 </div>
 
@@ -41,7 +41,7 @@ small{color:var(--mute)}details{margin-top:6px}
 <script src="qrcode.js"></script>
 <script src="map.js"></script>
 <script>
-/* 府城科學趣（原城市大停電）・教師端（v0.3：地圖模式投影）：場次存在 Supabase（escape_sessions），題目來源＝自然科闖關系統題庫 */
+/* 府城科學巡禮（原城市大停電）・教師端（v0.3：地圖模式投影）：場次存在 Supabase（escape_sessions），題目來源＝自然科闖關系統題庫 */
 const { call, esc } = window.EscApi;
 const $=id=>document.getElementById(id);
 const fmt=s=>s==null?'—':`${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`;
@@ -104,8 +104,7 @@ function editView(s){
       <div class="row"><label style="color:var(--txt);font-size:15px;display:flex;gap:6px;align-items:center;flex:1"><input type="checkbox" class="on" ${on?'checked':''}>
         <b>${esc(d.title)}</b><small>${esc(d.chapter)}・${{quiz:'題目關',circuit:'接線關',optics:'光路關',physical:'實體關'}[d.type]||d.type}</small></label>
         <button class="sec sm up" type="button">↑</button><button class="sec sm down" type="button">↓</button></div>
-      <div class="grid" style="margin-top:6px"><div><label>密碼碎片</label><input class="frag" value="${esc(c.fragment??d.fragment)}"></div>
-        ${d.type==='quiz'?`<div><label>每隊題數</label><input class="n" type="number" min="1" max="20" value="${esc(c.n??d.n)}"></div>`:''}</div>
+      ${d.type==='quiz'?`<div class="grid" style="margin-top:6px"><div><label>每隊題數</label><input class="n" type="number" min="1" max="20" value="${esc(c.n??d.n)}"></div></div>`:''}
       ${d.type==='quiz'?`${d.concepts?`<h3>題目範圍 <small class="cnt"></small></h3><small>只抽「${esc(d.scope||d.title)}」的題目（單元固定）</small>`:`<h3>題庫單元 <small class="cnt"></small></h3><div class="chips">${CAT.units.map(u=>`<label><input type="checkbox" class="unit" value="${esc(u.code)}" ${units.includes(u.code)?'checked':''}>${esc(u.name)}</label>`).join('')}</div>`}
         <h3>關卡（能力層級）</h3><div class="chips">${STAGES.map(x=>`<label><input type="checkbox" class="stage" value="${x}" ${stages.includes(x)?'checked':''}>${x} ${STAGE_NAMES[x]}</label>`).join('')}</div>`
         :d.type==='physical'?`<div class="grid" style="margin-top:6px">
@@ -129,7 +128,7 @@ function editView(s){
       <div><label>需寫理由</label><select id="reason"><option value="0">否</option><option value="1" ${st.reason?'selected':''}>是</option></select></div>
       <div><label>每站加關卡王（在地情境題）</label><select id="king"><option value="1">是</option><option value="0" ${st.king===false?'selected':''}>否</option></select></div>
     </div>
-    <h3>關卡（勾選要用的，用 ↑↓ 排順序；第一章建議放最前面）</h3><div id="lvs">${lvHtml}</div>
+    <h3>關卡（勾選要用的，用 ↑↓ 排順序，角色會照這個順序走）</h3><div id="lvs">${lvHtml}</div>
     <div class="row" style="margin-top:10px"><button id="save">儲存</button><button class="sec" id="back">返回</button>
       ${s?`<button class="warn" id="del" style="margin-left:auto">刪除場次</button>`:''}</div><div class="msg" id="msg"></div></div>`;
   const box=$('lvs');
@@ -150,7 +149,7 @@ function editView(s){
     try{ await call('deleteSession',{id:s.id}); listView(); }catch(e){ $('msg').className='msg bad'; $('msg').textContent=e.message; } };
   $('save').onclick=async()=>{
     const levels=[...box.querySelectorAll('.lv')].filter(el=>el.querySelector('.on').checked).map(el=>{
-      const o={id:el.dataset.lv, fragment:el.querySelector('.frag').value.trim()};
+      const o={id:el.dataset.lv};
       if(el.querySelector('.pans')){ o.answer=el.querySelector('.pans').value.trim(); o.format=el.querySelector('.pfmt').value.trim(); o.steps=el.querySelector('.psteps').value.trim(); o.hint=el.querySelector('.phint').value.trim(); }
       if(el.querySelector('.n')){ o.n=+el.querySelector('.n').value; o.units=[...el.querySelectorAll('.unit:checked')].map(x=>x.value); o.stages=[...el.querySelectorAll('.stage:checked')].map(x=>x.value); }
       return o; });
@@ -168,7 +167,7 @@ function showQR(link, code){
   const q=qrcode(0,'M'); q.addData(link); q.make();
   const ov=document.createElement('div');
   ov.style.cssText='position:fixed;inset:0;z-index:99;background:#fff;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;cursor:pointer;text-align:center;padding:2vh';
-  ov.innerHTML=`<div style="font-size:4vh;font-weight:700">🗺️ 府城科學趣：用平板相機掃描加入</div>
+  ov.innerHTML=`<div style="font-size:4vh;font-weight:700">🗺️ 府城科學巡禮：用平板相機掃描加入</div>
     <div style="width:min(70vh,85vw)">${q.createSvgTag({cellSize:8,margin:2,scalable:true})}</div>
     <div style="font-size:3vh">場次代碼 <b style="font-size:6vh;letter-spacing:.15em">${esc(code)}</b></div>
     <div style="font-size:2vh;color:#666">掃不到也可以打開 ${esc(link.replace(/\?.*/,''))} 輸入代碼　｜　點一下畫面關閉</div>`;
@@ -180,11 +179,10 @@ function showQR(link, code){
 function progressView(s){
   current=s; clearInterval(poll);
   const link=studentPage()+'?s='+encodeURIComponent(s.code);
-  const master=s.levels.map(l=>l.fragment??CAT.levels.find(c=>c.id===l.id)?.fragment??'').join('');
   $('app').innerHTML=`<div class="card"><div class="row" style="justify-content:space-between"><h2>${esc(s.title||'場次')}　<span class="pill ${s.status}" id="stp">${s.status==='open'?'進行中':'已結束'}</span></h2>
       <div class="row"><button class="sec sm" id="back">← 場次列表</button><button class="sec sm" id="edit">修改</button><button class="sm" id="toggle">${s.status==='open'?'結束場次':'重新開放'}</button></div></div>
     <div class="grid"><div><small>場次代碼</small><div class="code">${esc(s.code)}</div></div>
-      <div><small>本場主密碼（實體鎖）</small><div class="code">${esc(master)}</div></div></div>
+      <div><small>本場路線</small><div class="code" style="letter-spacing:1px">${FuMap.stations(s.levels).length} 站・${s.levels.length} 關</div></div></div>
     <div class="link" id="link">${esc(link)}</div>
     <div class="row" style="margin-top:8px"><button class="sm" id="qr">📱 顯示 QR Code（投影給學生掃）</button><button class="sm" id="mapMode">🗺️ 地圖模式（投影）</button><button class="sec sm" id="copy">複製學生連結</button><button class="sec sm" id="refresh">立即更新</button><small id="upd"></small></div></div>
   <div class="card"><h2>各組進度</h2><div class="scroll"><table><thead><tr><th>組別</th><th>目前關卡</th><th>已過關</th><th>得分</th><th>剩餘</th><th>錯誤／作答</th><th>提示</th><th>狀態</th><th></th></tr></thead><tbody id="tb"></tbody></table></div></div>

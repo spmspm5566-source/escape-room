@@ -1,4 +1,4 @@
-/* 府城科學趣：台南地圖、6 個在地角色、沿路線走路動畫（學生端、教師端共用）
+/* 府城科學巡禮：台南地圖、6 個在地角色、沿路線走路動畫（學生端、教師端共用）
    地圖是程式畫的簡化示意圖（不是精確地圖）；地點座標用經緯度換算：x＝(經度−120)×600、y＝(23.45−緯度)×600。
    關卡 id → 地點在 LEVEL_LOC；老師勾的關卡照順序走，連續同一地點的關卡合成一站（站內顯示 1/2、2/2）。 */
 (function () {
@@ -152,7 +152,7 @@
       <path d="${smooth(ZENGWEN)}" fill="none" stroke="#6cc3ea" stroke-width="5" stroke-linecap="round"/>
       <text x="${P(120.43, 23.192)[0]}" y="${P(120.43, 23.192)[1]}" font-size="9" fill="#2a86b5" transform="rotate(20 ${P(120.43, 23.192).join(' ')})" ${halo}>曾文溪</text>
       <text x="14" y="${H - 16}" font-size="11" fill="#3f8fb5" letter-spacing="3">台灣海峽</text>
-      <text x="${W - 12}" y="22" font-size="15" font-weight="800" fill="#2c5f2d" text-anchor="end" ${halo}>府城科學趣</text>`;
+      <text x="${W - 12}" y="22" font-size="15" font-weight="800" fill="#2c5f2d" text-anchor="end" ${halo}>府城科學巡禮</text>`;
     // 路線
     st.forEach((x, k) => {
       const d = segPath(pointOf(st, k - 1), pointOf(st, k), k), done = k < curK || (k === curK && opt.done != null);

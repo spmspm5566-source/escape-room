@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>府城科學趣｜台南科學巡禮</title>
+<title>府城科學巡禮</title>
 <style>
 :root{--bg:#0d1420;--card:#16202f;--line:#2a3a52;--txt:#e8eef7;--mute:#8fa3bf;--acc:#ffc83d;--ok:#4cd98a;--bad:#ff6b6b;--blue:#5aa9ff}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -33,7 +33,6 @@ label{display:block;margin-top:8px}
 .msg{margin-top:10px;padding:10px;border-radius:10px;display:none;white-space:pre-wrap}
 .msg.ok{display:block;background:#173a2a;color:var(--ok)}.msg.bad{display:block;background:#3a1a1a;color:var(--bad)}.msg.info{display:block;background:#1c2a3e;color:var(--mute)}
 .msg img{display:block;max-width:100%;margin-top:6px;border-radius:6px;background:#fff}
-.frag{font-size:30px;letter-spacing:8px;color:var(--acc);font-weight:800;text-align:center}
 .prog{display:flex;gap:6px;margin:8px 0}.prog i{flex:1;height:6px;border-radius:3px;background:#2a3a52}.prog i.on{background:var(--acc)}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:20px;background:#2a3a52;color:var(--mute)}
 svg{width:100%;height:auto;background:#0f1827;border-radius:12px;touch-action:manipulation;user-select:none}
@@ -42,12 +41,18 @@ svg{width:100%;height:auto;background:#0f1827;border-radius:12px;touch-action:ma
 .task{font-weight:700;color:#fff}
 small{color:var(--mute)}
 .center{text-align:center}
-/* 府城科學趣：選角色、地圖 */
+/* 府城科學巡禮：選角色、地圖 */
 .pick{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px}
 .pick button{background:#1f2d42;border:2px solid transparent;padding:8px 4px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:2px}
 .pick button.sel{border-color:var(--acc);background:#2b3a22}.pick button small{font-weight:400;font-size:11px;line-height:1.3}
 .pick svg,.mapbox svg{background:none}
 .mapbox{margin:4px 0 10px}.mapbox svg.fu-map{border:3px solid #fffdf5}
+.stamps{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:12px 8px;margin:10px 0 14px}
+.stamp{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center}.stamp small{font-size:12px;line-height:1.3}
+.stamp i{width:60px;height:60px;border-radius:50%;border:2px dashed #3a4c66;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:20px;color:var(--mute)}
+.stamp.on i{border:3px double var(--acc);background:#2b3a22;font-size:28px;transform:rotate(-8deg)}.stamp.on small{color:var(--txt);font-weight:700}
+.stamp.fresh i{animation:stampIn .5s ease-out}@keyframes stampIn{from{transform:scale(2.2) rotate(12deg);opacity:0}to{transform:scale(1) rotate(-8deg);opacity:1}}
+@media (prefers-reduced-motion:reduce){.stamp.fresh i{animation:none}}
 .where{display:flex;gap:10px;align-items:center;margin:6px 0}.where b{font-size:18px}
 #mapBtn{background:#2a3a52;padding:4px 10px;font-size:13px;border-radius:8px;margin-left:6px}
 #mapov{position:fixed;inset:0;z-index:40;background:rgba(5,10,18,.88);display:none;align-items:center;justify-content:center;padding:12px}
@@ -55,7 +60,7 @@ small{color:var(--mute)}
 </style>
 </head>
 <body>
-<header><span><span id="who">府城科學趣</span><button id="mapBtn" style="display:none">🗺️ 地圖</button></span><span id="timer"></span></header>
+<header><span><span id="who">府城科學巡禮</span><button id="mapBtn" style="display:none">🗺️ 地圖</button></span><span id="timer"></span></header>
 <div id="mapov"><div class="in"><div id="mapovBox"></div><p class="center"><small>點一下畫面關閉</small></p></div></div>
 <div id="zoom"><img alt="放大的圖片"></div>
 <div class="wrap" id="app"><div class="card center"><small>載入中…</small></div></div>
@@ -65,7 +70,7 @@ small{color:var(--mute)}
 <script src="api.js"></script>
 <script src="map.js"></script>
 <script>
-/* 府城科學趣（原城市大停電）・學生端（v0.3：台南地圖、角色、走路動畫）
+/* 府城科學巡禮（原城市大停電）・學生端（v0.3：台南地圖、角色、走路動畫）
    題目從自然科闖關系統的題庫抽（Edge Function `escape`），正解只在伺服器；計時、計分、進度也以伺服器為準。
    老師、學生用同一個網址，登入後依帳號分流：老師沒帶場次代碼 → 教師端 teacher.html；學生、或老師掃場次 QR → 留在這裡。
    網址參數：?s=場次代碼；?play=1＝老師從教師端按「試玩學生端」 */
@@ -224,7 +229,7 @@ document.addEventListener('click',e=>{ const z=$('zoom');
 
 function setState(d){ G=d; offset=d.now-Date.now(); $('who').textContent=`${d.team.name}｜得分 ${d.team.score}`; $('mapBtn').style.display=''; }
 
-/* ========== 府城科學趣：地圖、角色 ========== */
+/* ========== 府城科學巡禮：地圖、角色 ========== */
 /** 地圖（只有自己這隊的角色）；li＝角色要站的關卡位置 */
 function mapHtml(li){ const t=G.team;
   return `<div class="mapbox">${FuMap.svg({levels:G.levels, done:Math.min(t.li,G.levels.length), teams:[{id:t.id, avatar:t.avatar, name:t.name, li, qi:t.qi, status:t.status}]})}</div>`; }
@@ -276,7 +281,7 @@ async function boot(){
 
 async function renderSignIn(){
   const accts=await EscApi.mockAccounts();
-  h(`<div class="card"><h1>🗺️ 府城科學趣</h1>
+  h(`<div class="card"><h1>🗺️ 府城科學巡禮</h1>
     <div class="npc">歡迎來到台南！你們是科學巡禮小隊，要走遍府城各地，用理化知識解開每一站的在地謎題。</div>
     ${EscApi.MOCK?`<p><small>本機假資料模式：選一個帳號</small></p>${accts.map(a=>`<button class="opt" data-e="${esc(a.email)}">${esc(a.label)}</button>`).join('')}`
       :`<p><small>用學校的 Google 帳號登入（學生第一次使用要先在自然科闖關系統綁定座號）。老師也從這裡登入。</small></p><button id="g" style="width:100%">用 Google 帳號登入</button>`}</div>`);
@@ -286,7 +291,7 @@ async function renderSignIn(){
 
 function renderJoin(me){
   const st=me.me.student;
-  h(`<div class="card"><h1>🗺️ 府城科學趣</h1>
+  h(`<div class="card"><h1>🗺️ 府城科學巡禮</h1>
     <div class="npc">歡迎來到台南！你們是科學巡禮小隊，要走遍府城各地，用理化知識解開每一站的在地謎題。</div>
     <p><small>${st?`${esc(st.cls)} 班 ${esc(st.seat)} 號 ${esc(st.name)}`:me.me.isTeacher?'老師試玩':''}　${me.me.isTeacher?'<a href="teacher.html" style="color:var(--acc)">回教師端</a>　':''}<button class="link" id="out">登出</button></small></p>
     <label>場次代碼</label><input id="code" type="text" value="${esc(CODE)}" placeholder="老師給的代碼，例如 1219-901">
@@ -326,12 +331,19 @@ function route(){
   }
   L.type==='quiz'?renderQuiz(L):L.type==='physical'?renderPhysical(L):L.type==='optics'?renderOptics(L):renderCircuit(L);
 }
-function levelClear(L, frag){
-  if(L.king){ h(`<div class="card center"><h2>👑 ${esc(L.title.replace('關卡王：',''))}站完成！</h2><div style="font-size:56px">🏅</div>
-    <p>科學護照蓋好章了，${G.team.status==='finish'?'巡禮全部完成！':'準備出發到下一站。'}</p><button id="n" style="width:100%">${G.team.status==='finish'?'看結果':'前往下一站'}</button></div>`);
-    $('n').onclick=route; return; }
-  h(`<div class="card"><h2>🔓 關卡完成：${esc(L.title)}</h2><p>取得密碼碎片：</p><div class="frag">${esc(frag)}</div>
-    <p><small>記下這組數字，最後要用它打開實體密碼鎖！</small></p><button id="n" style="width:100%">${G.team.status==='finish'?'看結果':'下一關'}</button></div>`);
+/** 科學護照：每一站一格，整站的關卡都過了才蓋章；fresh＝剛蓋好的那一站（有動畫） */
+function passport(fresh=-1){
+  const st=FuMap.stations(G.levels), got=st.filter(s=>s.to<G.team.li).length;
+  return `<p><small>科學護照：已蓋 <b>${got}</b>／${st.length} 個印章</small></p><div class="stamps">${st.map((s,k)=>{ const p=FuMap.LOCS[s.loc], on=s.to<G.team.li;
+    return `<div class="stamp ${on?'on':''} ${k===fresh?'fresh':''}"><i>${on?p.icon:k+1}</i><small>${esc(p.name)}</small></div>`; }).join('')}</div>`; }
+/** 剛過的那一關（team.li 已經往後移一格）在它那一站的位置 */
+const justCleared=()=>stationPart(G.team.li-1);
+function levelClear(L){
+  const sp=justCleared(), fin=G.team.status==='finish';
+  if(sp.i<sp.m) h(`<div class="card center"><h2>✅ 過關：${esc(L.title)}</h2>${prog(sp.m,sp.i)}
+    <p>這一站還有 ${sp.m-sp.i} 關，全部完成就能在科學護照蓋章！</p><button id="n" style="width:100%">${fin?'看結果':'下一關'}</button></div>`);
+  else h(`<div class="card center"><h2>${L.king?'👑':'🏅'} ${esc(locAt(G.team.li-1).name)}站完成！</h2>${passport(sp.k-1)}
+    <p>${fin?'印章蓋好了，巡禮全部完成！':'印章蓋好了，準備出發到下一站。'}</p><button id="n" style="width:100%">${fin?'看結果':'前往下一站'}</button></div>`);
   $('n').onclick=route;
 }
 function prog(n,i){return `<div class="prog">${Array.from({length:n},(_,k)=>`<i class="${k<i?'on':''}"></i>`).join('')}</div>`;}
@@ -343,16 +355,15 @@ function getReason(){ const el=$('reason'); if(!el) return ''; const v=el.value.
 function cooldown(btn, sec){ if(!sec) return; let c=sec; btn.disabled=true;
   const t=setInterval(()=>{ btn.textContent=`冷卻 ${c--} 秒`; if(c<0){clearInterval(t); btn.disabled=false; btn.textContent='送出';} },1000); }
 function showMsg(cls,html){const m=$('msg'); m.className='msg '+cls; m.innerHTML=html;}
-/** 伺服器回答之後：更新得分、時間；過關就顯示碎片 */
+/** 伺服器回答之後：更新得分、時間；過關就到過關畫面（整站完成才蓋章） */
 function after(L, r, next){
   if(r.endsAt) setEnds(r.endsAt);
   if(!r.correct) return;
   G.team.score=r.score; G.team.li=r.li; G.team.qi=r.qi; G.team.status=r.status;
   if(r.status!=='playing'&&!G.team.endedAt) G.team.endedAt=Date.now()+offset;
-  if(r.cleared){ if(r.cleared.fragment) G.team.frags.push(r.cleared.fragment); L.fragment=r.cleared.fragment; }
   $('who').textContent=`${G.team.name}｜得分 ${G.team.score}`;
   const btn=$('sub'); btn.disabled=false;
-  btn.textContent=r.cleared?(L.king?'完成這一站':'領取碎片'):(L.type==='circuit'||L.type==='optics')?'下一個任務':'下一題'; btn.onclick=()=>r.cleared?levelClear(L,r.cleared.fragment):next();
+  btn.textContent=r.cleared?(justCleared().i===justCleared().m?'蓋印章':'完成這一關'):(L.type==='circuit'||L.type==='optics')?'下一個任務':'下一題'; btn.onclick=()=>r.cleared?levelClear(L):next();
 }
 /** 隊友已經答過（兩台平板）：重新讀狀態 */
 async function resync(e){
@@ -642,8 +653,7 @@ function renderEnd(){
   clearInterval(tick); showClock(timeLeft());
   const win=G.team.status==='finish';
   h(`<div class="card center"><h1>${win?'🎉 巡禮完成！':'⏰ 時間到'}</h1>${G.team.avatar?mapHtml(G.team.li):''}
-    ${win?`<p>完整密碼（依取得順序）：</p><div class="frag">${esc(G.team.frags.join(''))}</div><p><small>拿這組密碼去打開實體密碼鎖！</small></p>`
-      :`<p>已取得碎片：${esc(G.team.frags.join(' ')||'無')}</p>`}
+    ${passport()}
     <p>得分 <b style="color:var(--acc);font-size:24px">${G.team.score}</b><br><small>總用時（含扣秒）</small> <b>${fmt(Math.max(0,S().minutes*60-timeLeft()))}</b>${win?`　<small>剩餘</small> <b>${fmt(timeLeft())}</b>`:''}</p>
     <p><small>${win?'這個場次的關卡都完成了！想挑戰其他關卡，請老師開新的場次。':'想再挑戰一次，請老師在教師端重設你們這一隊，或開新的場次。'}</small></p>
     <button class="sec" id="again">離開</button></div>`);
